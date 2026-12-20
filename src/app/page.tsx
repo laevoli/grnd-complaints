@@ -9,19 +9,22 @@ import WarningsPanel from "@/components/WarningsPanel";
 import AdminWarningsPanel from "@/components/AdminWarningsPanel";
 import UsersPanel from "@/components/UsersPanel";
 import SalaryPanel from "@/components/SalaryPanel";
-import { BarChart3, Users, Upload, FileText, ShieldAlert, UserCheck, UserCog, LogOut, DollarSign } from "lucide-react";
+import SyncAdminsPanel from "@/components/SyncAdminsPanel";
+import { BarChart3, Users, Upload, FileText, ShieldAlert, UserCheck, UserCog, LogOut, DollarSign, RefreshCw } from "lucide-react";
 
-type Tab = "stats" | "admins" | "bulk" | "complaints" | "warnings" | "admin-warnings" | "salary" | "users";
+type Tab = "stats" | "admins" | "sync" | "bulk" | "complaints" | "warnings" | "admin-warnings" | "salary" | "users";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<Tab>("stats");
   const [isOwner, setIsOwner] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((data) => {
         if (data.user?.role === "owner") setIsOwner(true);
+        if (data.previewMode === true) setPreviewMode(true);
       })
       .catch(() => {});
   }, []);
@@ -29,6 +32,7 @@ export default function HomePage() {
   const allTabs: { key: Tab; label: string; icon: React.ReactNode; ownerOnly?: boolean }[] = [
     { key: "stats", label: "Статистика", icon: <BarChart3 size={18} /> },
     { key: "admins", label: "Администраторы", icon: <Users size={18} /> },
+    { key: "sync", label: "Обновить состав", icon: <RefreshCw size={18} />, ownerOnly: true },
     { key: "bulk", label: "Загрузить ЖБ", icon: <Upload size={18} /> },
     { key: "complaints", label: "Список ЖБ", icon: <FileText size={18} /> },
     { key: "warnings", label: "Предупреждения", icon: <ShieldAlert size={18} /> },
@@ -76,7 +80,7 @@ export default function HomePage() {
               <button
                 key={t.key}
                 onClick={() => setActiveTab(t.key)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 whitespace-nowrap ${
+                className={`flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-200 whitespace-nowrap ${
                   activeTab === t.key
                     ? "bg-purple-600 text-white shadow-lg shadow-purple-900/40"
                     : "text-gray-400 hover:text-white hover:bg-gray-800"
@@ -91,8 +95,10 @@ export default function HomePage() {
       </nav>
 
       <main className="max-w-7xl mx-auto px-4 py-6">
+        {previewMode && <div role="status" className="mb-5 rounded-xl border border-amber-700/50 bg-amber-950/25 px-4 py-3 text-sm text-amber-200">Просмотр снимка CSV · режим только для чтения. Данные из выгрузок не импортированы в PostgreSQL.</div>}
         {activeTab === "stats" && <StatsPanel />}
         {activeTab === "admins" && <AdminsPanel />}
+        {activeTab === "sync" && isOwner && <SyncAdminsPanel />}
         {activeTab === "bulk" && <BulkImportPanel />}
         {activeTab === "complaints" && <ComplaintsPanel />}
         {activeTab === "warnings" && <WarningsPanel />}

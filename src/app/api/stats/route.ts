@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { complaints, admins } from "@/db/schema";
-import { eq, gte, and, sql, count } from "drizzle-orm";
+import { gte, count } from "drizzle-orm";
 import { startOfDay, startOfWeek, startOfMonth } from "date-fns";
+import { getCsvFixture } from "@/lib/csv-fixture";
 
 export async function GET() {
   try {
+    const fixture = await getCsvFixture();
+    if (fixture) return NextResponse.json(fixture.stats);
+
     const now = new Date();
     const dayStart = startOfDay(now);
     const weekStart = startOfWeek(now, { weekStartsOn: 1 });
@@ -73,13 +77,36 @@ export async function GET() {
       },
     }));
 
-    // Sort by total desc, then level desc
+    // Keep complaints from historical handlers visible even when they are no longer in the admins table.
+    const knownAdmins = new Set(allAdmins.map((admin) => admin.username));
+    const unassignedHandlers = totalStats
+      .filter((row) => !knownAdmins.has(row.processedBy))
+      .map((row) => ({
+        username: row.processedBy,
+        stats: {
+          total: Number(row.count),
+          day: dayMap[row.processedBy] ?? 0,
+          week: weekMap[row.processedBy] ?? 0,
+          month: monthMap[row.processedBy] ?? 0,
+        },
+      }))
+      .sort((a, b) => b.stats.total - a.stats.total);
+
+    const unassigned = {
+      total: unassignedHandlers.reduce((sum, handler) => sum + handler.stats.total, 0),
+      day: unassignedHandlers.reduce((sum, handler) => sum + handler.stats.day, 0),
+      week: unassignedHandlers.reduce((sum, handler) => sum + handler.stats.week, 0),
+      month: unassignedHandlers.reduce((sum, handler) => sum + handler.stats.month, 0),
+      handlers: unassignedHandlers,
+    };
+
+    // Sort current admins by complaints desc, then level desc.
     result.sort((a, b) => {
       if (b.stats.total !== a.stats.total) return b.stats.total - a.stats.total;
       return b.level - a.level;
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json({ admins: result, unassigned });
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 });
   }

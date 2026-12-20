@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { complaints, bonuses } from "@/db/schema";
 import { eq, and, gte, lte, sql } from "drizzle-orm";
+import { getCsvFixture } from "@/lib/csv-fixture";
 
 function getWeekRange(dateStr?: string) {
   const now = dateStr ? new Date(dateStr) : new Date();
@@ -21,6 +22,33 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const weekParam = searchParams.get("week") || undefined;
     const { monday, sunday, weekKey } = getWeekRange(weekParam);
+    const fixture = await getCsvFixture();
+    if (fixture) {
+      const counts = new Map<string, number>();
+      for (const item of fixture.complaints) {
+        const closedAt = new Date(item.closedAt);
+        if (closedAt >= monday && closedAt <= sunday) {
+          counts.set(item.processedBy, (counts.get(item.processedBy) ?? 0) + 1);
+        }
+      }
+      const data = [...counts.entries()]
+        .map(([admin, complaintCount]) => ({
+          admin,
+          complaints: complaintCount,
+          base: complaintCount * 5,
+          bonuses: [] as { id: number; type: string; amount: number }[],
+          bonusTotal: 0,
+          total: complaintCount * 5,
+        }))
+        .sort((a, b) => b.complaints - a.complaints);
+      return NextResponse.json({
+        weekKey,
+        monday: monday.toISOString(),
+        sunday: sunday.toISOString(),
+        data,
+        bonusDataAvailable: false,
+      });
+    }
 
     // Жалобы за неделю, сгруппированные по админу
     const weekComplaints = await db

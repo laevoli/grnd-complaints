@@ -2,8 +2,9 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
 const databaseUrl = process.env.DATABASE_URL;
+const csvFixtureMode = process.env.NODE_ENV === "development" && Boolean(process.env.ADMINTRACK_CSV_FIXTURE_PATH);
 
-if (!databaseUrl) {
+if (!databaseUrl && !csvFixtureMode) {
   throw new Error("DATABASE_URL is required");
 }
 

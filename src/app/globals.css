@@ -1,52 +1,59 @@
 @import "tailwindcss";
 
-:root {
-  --accent: #a855f7;
-  --accent-dark: #7c3aed;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #1f2937;
-}
-::-webkit-scrollbar-thumb {
-  background: #4b5563;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #6b7280;
-}
-
-/* Animations */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.fade-in {
-  animation: fadeIn 0.3s ease forwards;
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 8px rgba(168, 85, 247, 0.4); }
-  50% { box-shadow: 0 0 20px rgba(168, 85, 247, 0.8); }
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(168, 85, 247, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(168, 85, 247, 0.8);
+  }
 }
 
-.glow-pulse {
-  animation: pulse-glow 2s ease-in-out infinite;
+@layer utilities {
+  .fade-in {
+    animation: fadeIn 0.3s ease forwards;
+  }
+
+  .glow-pulse {
+    box-shadow: 0 0 20px rgba(147, 51, 234, 0.35);
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .fade-in,
+  .glow-pulse {
+    animation: none;
+  }
+}
 
+/* Красивый темный скроллбар */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
 
+::-webkit-scrollbar-track {
+  background: #030712;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1f2937;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #374151;
+}

@@ -27,4 +27,12 @@ jobs:
           node-version: 22
       - name: Test safe update, dependency install, and local-file guards
         shell: pwsh
-        run: ./scripts/test-update-windows.ps1
+        run: |
+          try {
+            ./scripts/test-update-windows.ps1
+          }
+          catch {
+            $message = $_.Exception.Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows updater smoke test failed::$message"
+            throw
+          }

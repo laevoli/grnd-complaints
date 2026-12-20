@@ -181,3 +181,6 @@ finally {
 }
 
 Write-Host "All Windows updater smoke tests passed. No real project, environment file, CSV, or PostgreSQL database was used."
+# The expected guard tests launch cmd.exe with exit code 1; clear its native exit code
+# so GitHub's PowerShell wrapper does not mistake those expected failures for test failure.
+$global:LASTEXITCODE = 0

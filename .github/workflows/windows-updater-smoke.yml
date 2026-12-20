@@ -7,7 +7,7 @@ on:
       - "scripts/test-update-windows.ps1"
       - ".github/workflows/windows-updater-smoke.yml"
   push:
-    branches: [main]
+    branches: [main, "arena/**"]
     paths:
       - "update.bat"
       - "scripts/test-update-windows.ps1"

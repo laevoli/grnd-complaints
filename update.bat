@@ -9,8 +9,10 @@ pushd "%~dp0" >nul
 echo.
 echo === AdminTrack safe updater ===
 echo This updates code from origin/main only. It does not import CSV or run database migrations.
-echo Stop any running npm run dev window before continuing, then press a key.
-pause >nul
+if /i not "%ADMINTRACK_UPDATER_NO_PAUSE%"=="1" (
+  echo Stop any running npm run dev window before continuing, then press a key.
+  pause >nul
+)
 
 where git >nul 2>&1
 if errorlevel 1 goto no_git
@@ -57,6 +59,7 @@ for /f "delims=" %%F in ('git diff --name-only HEAD origin/main') do (
 )
 
 set "DEPENDENCIES_CHANGED="
+if not exist "node_modules" set "DEPENDENCIES_CHANGED=1"
 for /f "delims=" %%F in ('git diff --name-only HEAD origin/main -- package.json package-lock.json') do set "DEPENDENCIES_CHANGED=1"
 
 git merge --ff-only origin/main
@@ -64,7 +67,7 @@ if errorlevel 1 goto merge_failed
 
 if defined DEPENDENCIES_CHANGED (
   echo.
-  echo Package files changed. Installing the locked dependencies...
+  echo Dependencies are missing or package files changed. Installing locked dependencies...
   call npm ci
   if errorlevel 1 goto npm_failed
 )
@@ -140,5 +143,5 @@ goto stop_error
 echo.
 echo Updater stopped safely. It did not run any database import or migration.
 popd
-pause
+if /i not "%ADMINTRACK_UPDATER_NO_PAUSE%"=="1" pause
 exit /b 1

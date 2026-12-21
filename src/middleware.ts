@@ -1,4 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
+import { isReadOnlyMode } from "@/lib/runtime-mode";
 
 export function middleware(req: NextRequest) {
   const token = req.cookies.get("auth_token")?.value;
@@ -25,6 +26,14 @@ export function middleware(req: NextRequest) {
     }
 
     return NextResponse.next();
+  }
+
+  if (isReadOnlyMode() && pathname.startsWith("/api/")) {
+    const isLoginOrLogout =
+      req.method === "POST" && (pathname === "/api/auth/login" || pathname === "/api/auth/logout");
+    if (req.method !== "GET" && !isLoginOrLogout) {
+      return NextResponse.json({ error: "Режим просмотра доступен только для чтения" }, { status: 405 });
+    }
   }
 
   // Публичные пути

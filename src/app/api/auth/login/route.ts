@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { verifyPassword, createToken, ensureOwner } from "@/lib/auth";
+import { isReadOnlyMode } from "@/lib/runtime-mode";
 
 export async function POST(req: NextRequest) {
   try {
@@ -23,7 +24,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Неверный логин или пароль" }, { status: 401 });
     }
 
-    await db.update(users).set({ lastLogin: new Date() }).where(eq(users.id, user.id));
+    if (!isReadOnlyMode()) {
+      await db.update(users).set({ lastLogin: new Date() }).where(eq(users.id, user.id));
+    }
 
     const token = createToken({ id: user.id, username: user.username, role: user.role });
     const res = NextResponse.json({

@@ -4,8 +4,14 @@ import { cookies } from "next/headers";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { isReadOnlyMode } from "@/lib/runtime-mode";
 
-const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret";
+function getJwtSecret() {
+  const configuredSecret = process.env.JWT_SECRET?.trim();
+  if (configuredSecret) return configuredSecret;
+  if (process.env.NODE_ENV !== "production") return "local-development-only-insecure-secret";
+  throw new Error("JWT_SECRET is required in production");
+}
 
 export async function hashPassword(password: string) {
   return bcrypt.hash(password, 10);
@@ -16,12 +22,12 @@ export async function verifyPassword(password: string, hash: string) {
 }
 
 export function createToken(payload: { id: number; username: string; role: string }) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: "30d" });
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: "30d" });
 }
 
 export function verifyToken(token: string) {
   try {
-    return jwt.verify(token, JWT_SECRET) as { id: number; username: string; role: string };
+    return jwt.verify(token, getJwtSecret()) as { id: number; username: string; role: string };
   } catch {
     return null;
   }
@@ -39,6 +45,8 @@ export async function getCurrentUser() {
 
 // Автосоздание владельца при первом запуске
 export async function ensureOwner() {
+  if (isReadOnlyMode()) return;
+
   const existing = await db.select().from(users).where(eq(users.username, "Maxim_Bulkin")).limit(1);
   if (existing.length === 0) {
     const hash = await hashPassword("qpwoeiruty");

@@ -1,0 +1,49 @@
+# Cloudflare Workers deployment
+
+## Why the old Pages build failed
+
+The Cloudflare Pages project uses the deprecated `@cloudflare/next-on-pages` adapter. It requires every dynamic route to use Next.js Edge Runtime. This app's API routes use the Node.js PostgreSQL driver (`pg`) and Drizzle, so adding `export const runtime = "edge"` would not be a safe fix. The new build uses the OpenNext Cloudflare adapter and deploys the app as a Worker instead of a Pages static site.
+
+The OpenNext build was verified locally with Node 22.22.3. It compiles Next.js and bundles the Worker at `.open-next/worker.js`.
+
+## Create a separate Worker
+
+Keep the existing Pages project untouched until a Worker Preview is verified. In Workers & Pages, create a **Worker** connected to this GitHub repository using Workers Builds. Do not use the existing Pages project's build command or Pages output directory.
+
+Use these commands in the Worker build settings:
+
+- **Build command:** `npm run build:cloudflare`
+- **Deploy command:** `npx wrangler deploy`
+
+The repository includes `wrangler.jsonc` and the OpenNext settings. Workers Builds reads the Wrangler file from the repository for the Worker runtime configuration. `.nvmrc` pins the build to Node 22.22.3.
+
+## Database and secrets
+
+Cloudflare cannot reach a PostgreSQL server that is available only on the Windows PC (for example, `localhost`). The cloud Worker needs a separate PostgreSQL endpoint reachable from Cloudflare. Do not expose the Windows database directly to the public internet.
+
+Choose one connection method:
+
+1. **Direct PostgreSQL URL:** set `DATABASE_URL` as a **Secret** on the Worker. The app's `pg` version includes the Cloudflare socket implementation. This URL must point to a database provider that permits Worker TCP connections.
+2. **Hyperdrive (recommended for connection pooling):** create a Hyperdrive configuration for the remote PostgreSQL database, then add its binding to `wrangler.jsonc` using the non-secret Hyperdrive configuration ID:
+
+   ```jsonc
+   "hyperdrive": [
+     { "binding": "HYPERDRIVE", "id": "<Cloudflare Hyperdrive configuration ID>" }
+   ]
+   ```
+
+   Insert this as a top-level property in the Wrangler file and replace the placeholder; do not copy the angle brackets. The database credentials stay inside Hyperdrive. The app prefers this binding; `DATABASE_URL` remains the local-development fallback.
+
+Set `JWT_SECRET` as a **Secret** on the Worker too. Pages secrets do not automatically transfer to a Worker. Never put passwords or tokens in `wrangler.jsonc`, Git, logs, or screenshots.
+
+The Wrangler configuration defaults `ADMINTRACK_READ_ONLY` to `true`. API writes are rejected with HTTP 405; login is read-only and skips automatic owner/last-login writes. Keep Preview read-only and use a separate staging database for it. The current Worker setup is intentionally read-only until a separate Production configuration and database are reviewed; do not turn writes on globally while Preview builds use the same configuration.
+
+## Build and deployment commands
+
+- `npm run build:cloudflare` — build the Worker bundle; does not run migrations or import CSV.
+- `npm run preview:cloudflare` — build and run a local Wrangler preview. Configure its database carefully; database-backed GET requests can still read from the configured database.
+- `npm run deploy:cloudflare` — build and deploy with Wrangler after Cloudflare authentication and the database connection are configured.
+
+The ordinary Windows workflow remains `npm run dev` with the local `.env.local`. No database schema or data changes are performed by these deployment commands.
+
+After a Worker Preview and its database connection have been verified, disable the old Pages Git deployment so it stops producing the incompatible `next-on-pages` check. Keep the Pages deployment until then so the current site is not removed prematurely.

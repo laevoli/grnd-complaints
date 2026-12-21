@@ -20,7 +20,7 @@ where npm >nul 2>&1
 if errorlevel 1 goto no_npm
 where node >nul 2>&1
 if errorlevel 1 goto no_node
-node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major < 20 || (major === 20 && minor < 9)) process.exit(1)"
+node -e "const [major, minor] = process.versions.node.split('.').map(Number); if (major < 22 || (major === 22 && minor < 19)) process.exit(1)"
 if errorlevel 1 goto old_node
 
 git rev-parse --is-inside-work-tree >nul 2>&1
@@ -107,7 +107,7 @@ echo ERROR: Node.js was not found. Install Node.js 22 LTS and try again.
 goto stop_error
 
 :old_node
-echo ERROR: Node.js 20.9 or newer is required. Install Node.js 22 LTS and try again.
+echo ERROR: Node.js 22.19 or newer is required. Install Node.js 22 LTS and try again.
 goto stop_error
 
 :not_git_repo

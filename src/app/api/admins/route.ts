@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { admins } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { getCsvFixture } from "@/lib/csv-fixture";
 
 export async function GET() {
   try {
+    const fixture = await getCsvFixture();
+    if (fixture) return NextResponse.json(fixture.admins);
+
     const all = await db.select().from(admins).orderBy(admins.level, admins.username);
     return NextResponse.json(all);
   } catch (e) {

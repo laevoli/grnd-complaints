@@ -1,22 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { complaints, admins } from "@/db/schema";
-import { eq, gte, and, sql } from "drizzle-orm";
-import { startOfDay, startOfWeek, startOfMonth } from "date-fns";
+import { complaints } from "@/db/schema";
+import { desc, eq } from "drizzle-orm";
+import { getCsvFixture } from "@/lib/csv-fixture";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const adminUsername = searchParams.get("admin");
+    const fixture = await getCsvFixture();
+    if (fixture) {
+      const filtered = adminUsername
+        ? fixture.complaints.filter((item) => item.processedBy === adminUsername)
+        : fixture.complaints;
+      return NextResponse.json([...filtered].sort((a, b) => Date.parse(b.closedAt) - Date.parse(a.closedAt)));
+    }
 
     if (adminUsername) {
-      const all = await db.select().from(complaints)
+      const all = await db
+        .select()
+        .from(complaints)
         .where(eq(complaints.processedBy, adminUsername))
-        .orderBy(complaints.closedAt);
+        .orderBy(desc(complaints.closedAt));
       return NextResponse.json(all);
     }
 
-    const all = await db.select().from(complaints).orderBy(complaints.closedAt);
+    const all = await db.select().from(complaints).orderBy(desc(complaints.closedAt));
     return NextResponse.json(all);
   } catch (e) {
     return NextResponse.json({ error: String(e) }, { status: 500 });

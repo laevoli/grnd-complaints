@@ -3,9 +3,14 @@ import { db } from "@/db";
 import { pendingRegistrations, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/lib/auth";
+import { isCsvFixtureMode } from "@/lib/csv-fixture";
 
 export async function GET() {
   try {
+    if (isCsvFixtureMode()) {
+      return NextResponse.json({ error: "Снимок CSV не содержит данных о заявках на регистрацию" }, { status: 503 });
+    }
+
     const currentUser = await getCurrentUser();
     if (!currentUser || currentUser.role !== "owner") {
       return NextResponse.json({ error: "Нет доступа" }, { status: 403 });

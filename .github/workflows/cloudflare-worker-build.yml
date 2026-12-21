@@ -1,0 +1,29 @@
+name: Cloudflare Worker build
+
+on:
+  pull_request:
+  push:
+    branches: [main, "arena/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  worker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Deliberately fake build-time values; the build must not connect to a real database.
+      DATABASE_URL: postgresql://postgres:build-only@127.0.0.1:5432/build_only
+      JWT_SECRET: ci-build-only-not-a-production-secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Build OpenNext Worker
+        run: npm run build:cloudflare

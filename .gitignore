@@ -1,7 +1,16 @@
 node_modules
 .next
+.vercel
+.open-next
+.wrangler
+.dev.vars*
 .env
+.env.*
+!.env.example
 *.log
 *.exe
 *.msi
-components/
+*.tsbuildinfo
+/components/
+/local-data/
+/screenshots/

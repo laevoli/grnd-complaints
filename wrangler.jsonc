@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "grnd-complaints",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true,
+  "preview_urls": true,
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "ADMINTRACK_READ_ONLY": "true"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "grnd-complaints"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

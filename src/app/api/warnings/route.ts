@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { warnings } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
+import { getCsvFixture } from "@/lib/csv-fixture";
 
 export async function GET() {
   try {
+    const fixture = await getCsvFixture();
+    if (fixture) return NextResponse.json(fixture.warnings_player);
+
     const result = await db
       .select()
       .from(warnings)

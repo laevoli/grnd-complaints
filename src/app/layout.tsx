@@ -3,14 +3,16 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Admin Complaint Tracker",
-  description: "Система подсчёта закрытых жалоб администраторов",
+  title: "AdminTrack — Система учёта жалоб",
+  description: "Панель управления и учёта жалоб администраторов",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="ru">
-      <body className="bg-gray-950 text-gray-100 antialiased min-h-screen">{children}</body>
+      <body className="min-h-screen bg-gray-950 text-gray-100 antialiased selection:bg-purple-600 selection:text-white">
+        {children}
+      </body>
     </html>
   );
 }

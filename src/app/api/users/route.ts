@@ -3,8 +3,12 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { getCurrentUser, hashPassword } from "@/lib/auth";
+import { getCsvFixture } from "@/lib/csv-fixture";
 
 export async function GET() {
+  const fixture = await getCsvFixture();
+  if (fixture) return NextResponse.json(fixture.users);
+
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "Не авторизован" }, { status: 401 });
 

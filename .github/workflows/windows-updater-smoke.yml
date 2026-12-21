@@ -1,0 +1,38 @@
+name: Windows updater smoke test
+
+on:
+  pull_request:
+    paths:
+      - "update.bat"
+      - "scripts/test-update-windows.ps1"
+      - ".github/workflows/windows-updater-smoke.yml"
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "update.bat"
+      - "scripts/test-update-windows.ps1"
+      - ".github/workflows/windows-updater-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  updater-smoke-test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Test safe update, dependency install, and local-file guards
+        shell: pwsh
+        run: |
+          try {
+            ./scripts/test-update-windows.ps1
+          }
+          catch {
+            $message = $_.Exception.Message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Output "::error title=Windows updater smoke test failed::$message"
+            throw
+          }

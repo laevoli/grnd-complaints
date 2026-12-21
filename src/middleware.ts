@@ -1,8 +1,40 @@
 import { NextResponse, NextRequest } from "next/server";
+import { isReadOnlyMode } from "@/lib/runtime-mode";
 
 export function middleware(req: NextRequest) {
   const token = req.cookies.get("auth_token")?.value;
   const { pathname } = req.nextUrl;
+  const csvFixtureMode = process.env.NODE_ENV === "development" && Boolean(process.env.ADMINTRACK_CSV_FIXTURE_PATH);
+
+  if (csvFixtureMode) {
+    const fixtureReadPaths = new Set([
+      "/api/auth/me",
+      "/api/stats",
+      "/api/admins",
+      "/api/complaints",
+      "/api/warnings",
+      "/api/admin-warnings",
+      "/api/salary",
+      "/api/users",
+      "/api/registrations",
+    ]);
+
+    if (pathname.startsWith("/api/")) {
+      if (req.method === "GET" && fixtureReadPaths.has(pathname)) return NextResponse.next();
+      if (pathname === "/api/auth/logout" && req.method === "POST") return NextResponse.next();
+      return NextResponse.json({ error: "Режим CSV-просмотра доступен только для чтения" }, { status: 405 });
+    }
+
+    return NextResponse.next();
+  }
+
+  if (isReadOnlyMode() && pathname.startsWith("/api/")) {
+    const isLoginOrLogout =
+      req.method === "POST" && (pathname === "/api/auth/login" || pathname === "/api/auth/logout");
+    if (req.method !== "GET" && !isLoginOrLogout) {
+      return NextResponse.json({ error: "Режим просмотра доступен только для чтения" }, { status: 405 });
+    }
+  }
 
   // Публичные пути
   const publicPaths = ["/login", "/register", "/api/auth/login", "/api/auth/register"];

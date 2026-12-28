@@ -36,7 +36,7 @@ Choose one connection method:
 
 Set `JWT_SECRET` as a **Secret** on the Worker too. Pages secrets do not automatically transfer to a Worker. Never put passwords or tokens in `wrangler.jsonc`, Git, logs, or screenshots.
 
-The Wrangler configuration defaults `ADMINTRACK_READ_ONLY` to `true`. API writes are rejected with HTTP 405; login is read-only and skips automatic owner/last-login writes. Keep Preview read-only and use a separate staging database for it. The current Worker setup is intentionally read-only until a separate Production configuration and database are reviewed; do not turn writes on globally while Preview builds use the same configuration.
+The Wrangler configuration defaults `ADMINTRACK_READ_ONLY` to `true`. Worker Previews use a separate `previews.vars` block, so this safety setting must be defined there as well; the repository keeps it `true` for both. API writes are rejected with HTTP 405; login is read-only and skips automatic owner/last-login writes. Keep Preview read-only and use a separate staging database for it. The current Worker setup is intentionally read-only until a separate Production configuration and database are reviewed; do not turn writes on globally while Preview builds use the same configuration.
 
 ## Build and deployment commands
 

@@ -16,6 +16,11 @@
   "vars": {
     "ADMINTRACK_READ_ONLY": "true"
   },
+  "previews": {
+    "vars": {
+      "ADMINTRACK_READ_ONLY": "true"
+    }
+  },
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",

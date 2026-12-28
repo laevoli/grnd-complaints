@@ -55,7 +55,7 @@ git -C "%PROJECT_DIR%" merge-base --is-ancestor HEAD "origin/%ADMINTRACK_INSTALL
 if errorlevel 1 goto branch_diverged
 
 rem Don't switch/update if an untracked or ignored local file collides with upstream.
-for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only HEAD "origin/%ADMINTRACK_INSTALLER_BRANCH%"') do (
+for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only HEAD "origin/%ADMINTRACK_INSTALLER_BRANCH%" 2^>nul') do (
   set "RELATIVE_PATH=%%F"
   set "RELATIVE_PATH=!RELATIVE_PATH:/=\!"
   if exist "%PROJECT_DIR%\!RELATIVE_PATH!" (
@@ -75,7 +75,7 @@ for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only HEAD "origin/%
 rem Detect dependency changes before switching branches, while HEAD is still the old version.
 set "DEPENDENCIES_CHANGED="
 if not exist "%PROJECT_DIR%\node_modules" set "DEPENDENCIES_CHANGED=1"
-for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only HEAD "origin/%ADMINTRACK_INSTALLER_BRANCH%" -- package.json package-lock.json') do set "DEPENDENCIES_CHANGED=1"
+for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only HEAD "origin/%ADMINTRACK_INSTALLER_BRANCH%" -- package.json package-lock.json 2^>nul') do set "DEPENDENCIES_CHANGED=1"
 
 rem If the user starts on main, switch this same folder to the update branch.
 rem Preserve the existing main branch; do not reset or force-move it.
@@ -146,7 +146,7 @@ if errorlevel 1 (
 )
 set "PACKAGE_CHANGES="
 set "OTHER_TRACKED_CHANGES="
-for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only --ignore-cr-at-eol HEAD') do (
+for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only --ignore-cr-at-eol HEAD 2^>nul') do (
   if /i "%%F"=="package.json" set "PACKAGE_CHANGES=1"
   if /i "%%F"=="package-lock.json" set "PACKAGE_CHANGES=1"
   if /i not "%%F"=="package.json" if /i not "%%F"=="package-lock.json" set "OTHER_TRACKED_CHANGES=1"
@@ -207,7 +207,7 @@ exit /b 0
 :stage_matching_updater
 set "LOCAL_UPDATER_HASH="
 set "REMOTE_UPDATER_HASH="
-for /f "delims=" %%H in ('git -C "%PROJECT_DIR%" hash-object --path=update.bat -- update.bat') do set "LOCAL_UPDATER_HASH=%%H"
+for /f "delims=" %%H in ('git -C "%PROJECT_DIR%" hash-object --path=update.bat -- update.bat 2^>nul') do set "LOCAL_UPDATER_HASH=%%H"
 for /f "delims=" %%H in ('git -C "%PROJECT_DIR%" rev-parse "origin/%ADMINTRACK_INSTALLER_BRANCH%:update.bat" 2^>nul') do set "REMOTE_UPDATER_HASH=%%H"
 if not defined LOCAL_UPDATER_HASH exit /b 1
 if /i not "!LOCAL_UPDATER_HASH!"=="!REMOTE_UPDATER_HASH!" exit /b 1

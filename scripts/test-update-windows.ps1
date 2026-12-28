@@ -98,9 +98,9 @@ function Refresh-Lockfile {
 function New-ProjectClone {
   param([Parameter(Mandatory = $true)][string]$Path)
 
-  & git -c core.autocrlf=false clone --single-branch --branch main $origin $Path 2>&1 | Write-Host
+  & git -c core.autocrlf=true clone --single-branch --branch main $origin $Path 2>&1 | Write-Host
   if ($LASTEXITCODE -ne 0) { throw "Could not create a temporary main-branch project clone at $Path." }
-  Invoke-Git $Path @("config", "core.autocrlf", "false") | Out-Null
+  Invoke-Git $Path @("config", "core.autocrlf", "true") | Out-Null
   # This mirrors the downloaded updater users put into their original folder.
   Copy-Item -LiteralPath (Join-Path $repoRoot "update.bat") -Destination (Join-Path $Path "update.bat")
 }
@@ -177,8 +177,12 @@ try {
   Refresh-Lockfile $project
   $smokePath = Join-Path $project "smoke.js"
   $smokeContents = Get-Content -LiteralPath $smokePath -Raw
-  $crlfContents = [System.Text.RegularExpressions.Regex]::Replace($smokeContents, "`r?`n", "`r`n")
-  [System.IO.File]::WriteAllText($smokePath, $crlfContents, [System.Text.UTF8Encoding]::new($false))
+  $lfContents = [System.Text.RegularExpressions.Regex]::Replace($smokeContents, "`r?`n", "`n")
+  [System.IO.File]::WriteAllText($smokePath, $lfContents, [System.Text.UTF8Encoding]::new($false))
+  & git -C $project diff --quiet --ignore-cr-at-eol -- smoke.js
+  if ($LASTEXITCODE -ne 0) { throw "The CRLF test fixture has a content difference, not just line-ending noise." }
+  & git -C $project diff --quiet -- smoke.js
+  if ($LASTEXITCODE -eq 0) { throw "The test did not create a CRLF-only worktree difference." }
 
   Write-Host "Testing in-place update with package backup, CRLF-only edits, untracked updater, and local data..."
   $firstUpdate = Invoke-Updater $project

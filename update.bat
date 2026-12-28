@@ -88,6 +88,15 @@ if errorlevel 1 goto branch_switch_failed
 goto update_current_branch
 
 :create_update_branch
+set "BRANCH_FETCH_CONFIGURED="
+for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" config --get-all remote.origin.fetch 2^>nul') do (
+  if /i "%%F"=="+refs/heads/*:refs/remotes/origin/*" set "BRANCH_FETCH_CONFIGURED=1"
+  if /i "%%F"=="+refs/heads/%ADMINTRACK_INSTALLER_BRANCH%:refs/remotes/origin/%ADMINTRACK_INSTALLER_BRANCH%" set "BRANCH_FETCH_CONFIGURED=1"
+)
+if not defined BRANCH_FETCH_CONFIGURED (
+  git -C "%PROJECT_DIR%" config --add remote.origin.fetch "+refs/heads/%ADMINTRACK_INSTALLER_BRANCH%:refs/remotes/origin/%ADMINTRACK_INSTALLER_BRANCH%"
+  if errorlevel 1 goto branch_tracking_failed
+)
 git -C "%PROJECT_DIR%" switch --track --create "%ADMINTRACK_INSTALLER_BRANCH%" "origin/%ADMINTRACK_INSTALLER_BRANCH%"
 if errorlevel 1 goto branch_switch_failed
 
@@ -163,6 +172,9 @@ echo No branch switch or reset was attempted; your project was left in place.
 goto stop_error
 :local_file_conflict
 echo Back up or move that local file, then run the updater again. No branch switch was done.
+goto stop_error
+:branch_tracking_failed
+echo ERROR: Git could not configure the update branch safely. No project files were changed.
 goto stop_error
 :branch_switch_failed
 echo ERROR: Git could not switch branches safely. No reset or forced overwrite was attempted.

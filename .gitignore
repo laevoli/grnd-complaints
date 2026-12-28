@@ -14,3 +14,4 @@ node_modules
 /components/
 /local-data/
 /screenshots/
+/.admintrack-update-backup-*/

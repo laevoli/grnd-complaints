@@ -9,6 +9,7 @@ $project = Join-Path $testRoot "main-project"
 $dirtyProject = Join-Path $testRoot "dirty-project"
 $conflictProject = Join-Path $testRoot "conflict-project"
 $divergedProject = Join-Path $testRoot "diverged-project"
+$stagedProject = Join-Path $testRoot "staged-project"
 $updateBranch = "preview/updates"
 
 if (Test-Path $testRoot) {
@@ -164,27 +165,30 @@ Invoke-Git $seed @("push", "-u", "origin", $updateBranch) | Out-Null
 
 $previousPauseSetting = $env:ADMINTRACK_UPDATER_NO_PAUSE
 $previousInstallerBranch = $env:ADMINTRACK_INSTALLER_BRANCH
-$previousBackupSetting = $env:ADMINTRACK_UPDATER_CONFIRM_PACKAGE_BACKUP
+$previousBackupSetting = $env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP
+$previousUpdaterStagedSetting = $env:UPDATER_STAGED
 $env:ADMINTRACK_UPDATER_NO_PAUSE = "1"
 $env:ADMINTRACK_INSTALLER_BRANCH = $updateBranch
-$env:ADMINTRACK_UPDATER_CONFIRM_PACKAGE_BACKUP = "1"
+$env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP = "1"
 try {
-  # Starting on main: local package edits are backed up, CRLF-only noise normalized,
+  # Starting on main: tracked edits are backed up, CRLF-only noise is preserved,
   # and the downloaded untracked updater is matched/staged before in-place branch switch.
   New-ProjectClone $project
   Set-Content -LiteralPath (Join-Path $project "local-data.csv") -Value "keep-this" -NoNewline
+  Set-Content -LiteralPath (Join-Path $project "app-version.txt") -Value "keep-local-edit" -NoNewline
   Set-PackageVersion $project "1.0.1"
   Refresh-Lockfile $project
   $smokePath = Join-Path $project "smoke.js"
   $smokeContents = [System.IO.File]::ReadAllText($smokePath)
   $crlfContents = [System.Text.RegularExpressions.Regex]::Replace($smokeContents, "`r?`n", "`r`n")
   [System.IO.File]::WriteAllText($smokePath, $crlfContents, [System.Text.UTF8Encoding]::new($false))
+  $localSmokeHash = (Get-FileHash -LiteralPath $smokePath -Algorithm SHA256).Hash
   & git -C $project diff --quiet --ignore-cr-at-eol -- smoke.js
   if ($LASTEXITCODE -ne 0) { throw "The CRLF test fixture has a content difference, not just line-ending noise." }
   & git -C $project diff --quiet -- smoke.js
   if ($LASTEXITCODE -eq 0) { throw "The test did not create a CRLF-only worktree difference." }
 
-  Write-Host "Testing in-place update with package backup, CRLF-only edits, untracked updater, and local data..."
+  Write-Host "Testing in-place update with tracked-file backups, CRLF-only edits, untracked updater, and local data..."
   $firstUpdate = Invoke-Updater $project
   if ($firstUpdate.ExitCode -ne 0) {
     throw "The in-place update failed with exit code $($firstUpdate.ExitCode):`n$($firstUpdate.Output)"
@@ -205,6 +209,21 @@ try {
   if ((Get-Content -LiteralPath (Join-Path $backup.FullName "package.json") -Raw | ConvertFrom-Json).version -ne "1.0.1") {
     throw "The package backup does not contain the original local manifest."
   }
+  $backupSmokePath = Join-Path $backup.FullName "smoke.js"
+  if (-not (Test-Path $backupSmokePath)) {
+    throw "The tracked-source backup is missing its line-ending-only change."
+  }
+  if ((Get-FileHash -LiteralPath $backupSmokePath -Algorithm SHA256).Hash -ne $localSmokeHash) {
+    throw "The tracked-source backup did not preserve the exact local CRLF bytes."
+  }
+  if ((Get-Content -LiteralPath (Join-Path $backup.FullName "app-version.txt") -Raw).Trim() -ne "keep-local-edit") {
+    throw "The tracked-source backup is missing the local content change."
+  }
+  $backupPatch = Join-Path $backup.FullName "tracked-changes.patch"
+  if (-not (Test-Path $backupPatch)) {
+    throw "The backup patch was not created."
+  }
+  Assert-Contains (Get-Content -LiteralPath $backupPatch -Raw) "+keep-local-edit" "Tracked-change patch"
   if (-not (Test-Path (Join-Path $project "node_modules\updater-test-dep\package.json"))) {
     throw "The updater did not install dependencies in the existing project folder."
   }
@@ -236,17 +255,44 @@ try {
   Assert-Contains $secondUpdate.Output "Installing locked npm dependencies in this project folder" "Dependency update"
   Assert-Contains $secondUpdate.Output "dev passed" "Subsequent update"
 
-  Write-Host "Testing that real tracked code edits stop before branch switch..."
+  Write-Host "Testing that declining the tracked-file backup leaves the project unchanged..."
   New-ProjectClone $dirtyProject
   Set-Content -LiteralPath (Join-Path $dirtyProject "app-version.txt") -Value "local-edit" -NoNewline
+  $env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP = "0"
   $dirty = Invoke-Updater $dirtyProject
-  if ($dirty.ExitCode -ne 1) { throw "The updater did not reject a tracked local edit (exit $($dirty.ExitCode))." }
-  Assert-Contains $dirty.Output "Tracked code changes beyond package.json/package-lock.json were found" "Dirty-tree guard"
+  if ($dirty.ExitCode -ne 1) { throw "The updater did not stop after backup was declined (exit $($dirty.ExitCode))." }
+  Assert-Contains $dirty.Output "Update cancelled. No tracked files were changed and no backup was created." "Backup-decline guard"
   if ((Get-Content -LiteralPath (Join-Path $dirtyProject "app-version.txt") -Raw).Trim() -ne "local-edit") {
-    throw "The dirty-tree guard changed a local file."
+    throw "Declining the backup changed the local file."
+  }
+  if (Get-ChildItem -LiteralPath $dirtyProject -Directory -Filter ".admintrack-update-backup-*" | Select-Object -First 1) {
+    throw "Declining the backup unexpectedly created a backup folder."
   }
   $dirtyBranch = (Invoke-Git $dirtyProject @("branch", "--show-current") | Select-Object -Last 1).ToString().Trim()
-  if ($dirtyBranch -ne "main") { throw "The updater switched branches despite tracked local changes." }
+  if ($dirtyBranch -ne "main") { throw "The updater switched branches after backup was declined." }
+  $env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP = "1"
+
+  Write-Host "Testing that staged changes stay staged and are never reset..."
+  New-ProjectClone $stagedProject
+  Set-Content -LiteralPath (Join-Path $stagedProject "app-version.txt") -Value "staged-local-edit" -NoNewline
+  Invoke-Git $stagedProject @("add", "app-version.txt", "update.bat") | Out-Null
+  $env:UPDATER_STAGED = "1"
+  $staged = Invoke-Updater $stagedProject
+  if ($staged.ExitCode -ne 1) { throw "The updater did not reject staged changes (exit $($staged.ExitCode))." }
+  Assert-Contains $staged.Output "Staged changes were found. Nothing was changed." "Staged-change guard"
+  if ((Get-Content -LiteralPath (Join-Path $stagedProject "app-version.txt") -Raw).Trim() -ne "staged-local-edit") {
+    throw "The staged-change guard changed the local file."
+  }
+  foreach ($stagedPath in @("app-version.txt", "update.bat")) {
+    & git -C $stagedProject diff --cached --quiet -- $stagedPath
+    if ($LASTEXITCODE -eq 0) { throw "The staged-change guard unexpectedly unstaged $stagedPath." }
+  }
+  $stagedBranch = (Invoke-Git $stagedProject @("branch", "--show-current") | Select-Object -Last 1).ToString().Trim()
+  if ($stagedBranch -ne "main") { throw "The updater switched branches despite staged changes." }
+  if (Get-ChildItem -LiteralPath $stagedProject -Directory -Filter ".admintrack-update-backup-*" | Select-Object -First 1) {
+    throw "The staged-change guard unexpectedly created a backup folder."
+  }
+  if ($null -eq $previousUpdaterStagedSetting) { Remove-Item Env:UPDATER_STAGED -ErrorAction SilentlyContinue } else { $env:UPDATER_STAGED = $previousUpdaterStagedSetting }
 
   Write-Host "Testing that an untracked data-file collision stops and unstages only the updater..."
   New-ProjectClone $conflictProject
@@ -283,7 +329,8 @@ try {
 finally {
   if ($null -eq $previousPauseSetting) { Remove-Item Env:ADMINTRACK_UPDATER_NO_PAUSE -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_UPDATER_NO_PAUSE = $previousPauseSetting }
   if ($null -eq $previousInstallerBranch) { Remove-Item Env:ADMINTRACK_INSTALLER_BRANCH -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_INSTALLER_BRANCH = $previousInstallerBranch }
-  if ($null -eq $previousBackupSetting) { Remove-Item Env:ADMINTRACK_UPDATER_CONFIRM_PACKAGE_BACKUP -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_UPDATER_CONFIRM_PACKAGE_BACKUP = $previousBackupSetting }
+  if ($null -eq $previousBackupSetting) { Remove-Item Env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP = $previousBackupSetting }
+  if ($null -eq $previousUpdaterStagedSetting) { Remove-Item Env:UPDATER_STAGED -ErrorAction SilentlyContinue } else { $env:UPDATER_STAGED = $previousUpdaterStagedSetting }
 }
 
 Write-Host "All Windows in-place updater smoke tests passed. No real project, environment file, CSV, or PostgreSQL was used."

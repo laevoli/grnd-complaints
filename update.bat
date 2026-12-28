@@ -138,7 +138,7 @@ popd
 exit /b !EXIT_CODE!
 
 :prepare_local_files
-git -C "%PROJECT_DIR%" diff --cached --quiet
+git -C "%PROJECT_DIR%" diff --cached --quiet 2>nul
 if errorlevel 1 (
   echo ERROR: Staged local changes were found. Nothing was updated.
   git -C "%PROJECT_DIR%" status --short
@@ -161,12 +161,12 @@ if defined PACKAGE_CHANGES call :backup_package_files
 if errorlevel 1 exit /b 1
 
 rem Any remaining tracked differences are CRLF-only; restore tracked files from the local index.
-git -C "%PROJECT_DIR%" restore --worktree -- .
+git -C "%PROJECT_DIR%" restore --worktree -- . 2>nul
 if errorlevel 1 (
   echo ERROR: Could not normalize line endings safely. No branch update was attempted.
   exit /b 1
 )
-git -C "%PROJECT_DIR%" diff --quiet
+git -C "%PROJECT_DIR%" diff --quiet 2>nul
 if errorlevel 1 (
   echo ERROR: Tracked changes remain after line-ending normalization. Nothing was updated.
   git -C "%PROJECT_DIR%" status --short

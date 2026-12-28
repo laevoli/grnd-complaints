@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { complaints } from "@/db/schema";
+import { inArray } from "drizzle-orm";
 
 function parseDate(str: string): Date {
   const cleaned = str.trim();
@@ -75,36 +76,55 @@ export async function POST(req: NextRequest) {
     }
 
     const totalComplaints = allLines.length / 8;
-    const parsed = [];
-    const errors = [];
+    const parsed: ReturnType<typeof parseBulkForm>[] = [];
+    const errors: { block: number; error: string }[] = [];
 
     for (let i = 0; i < totalComplaints; i++) {
       const chunk = allLines.slice(i * 8, i * 8 + 8);
       try {
-        const complaint = parseBulkForm(chunk);
-        parsed.push(complaint);
+        parsed.push(parseBulkForm(chunk));
       } catch (e) {
-        errors.push({ block: i + 1, error: String(e) });
+        errors.push({ block: i + 1, error: e instanceof Error ? e.message : String(e) });
       }
     }
 
     if (parsed.length === 0) {
       return NextResponse.json(
-        { error: "No valid complaints parsed", details: errors },
+        { error: "No valid complaints parsed", inserted: 0, skipped: 0, total: totalComplaints, errors },
         { status: 400 }
       );
     }
 
-    // Вставляем порциями по 50, чтобы не перегрузить БД
+    // Читаем и вставляем небольшими порциями; дубликаты внутри файла тоже считаются пропущенными.
     const BATCH_SIZE = 50;
     const allInserted = [];
+    const seenNumbers = new Set<string>();
+    let skipped = 0;
 
     for (let i = 0; i < parsed.length; i += BATCH_SIZE) {
       const batch = parsed.slice(i, i + BATCH_SIZE);
+      const numbers = [...new Set(batch.map((complaint) => complaint.complaintNumber))];
+      const existingRows = await db
+        .select({ complaintNumber: complaints.complaintNumber })
+        .from(complaints)
+        .where(inArray(complaints.complaintNumber, numbers));
+      const existingNumbers = new Set(existingRows.map((row) => row.complaintNumber.trim()));
+      const fresh = batch.filter((complaint) => {
+        const number = complaint.complaintNumber.trim();
+        if (existingNumbers.has(number) || seenNumbers.has(number)) {
+          skipped += 1;
+          return false;
+        }
+        seenNumbers.add(number);
+        return true;
+      });
+
+      if (fresh.length === 0) continue;
+
       const inserted = await db
         .insert(complaints)
         .values(
-          batch.map((c) => ({
+          fresh.map((c) => ({
             language: c.language,
             server: c.server,
             complaintNumber: c.complaintNumber,
@@ -115,12 +135,16 @@ export async function POST(req: NextRequest) {
             closedAt: c.closedAt,
           }))
         )
+        .onConflictDoNothing({ target: complaints.complaintNumber })
         .returning();
+      skipped += fresh.length - inserted.length;
       allInserted.push(...inserted);
     }
 
     return NextResponse.json({
+      total: totalComplaints,
       inserted: allInserted.length,
+      skipped,
       errors,
       data: allInserted,
     });

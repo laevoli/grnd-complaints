@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock3, LockKeyhole, Plus, ShieldCheck, UserCog, UserPlus, Users, X, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, KeyRound, LockKeyhole, Plus, ShieldCheck, UserCog, UserPlus, Users, X, XCircle } from "lucide-react";
 import {
   Badge,
   buttonPrimaryClassName,
@@ -48,6 +48,7 @@ export default function UsersPanel() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("admin");
   const [saving, setSaving] = useState(false);
+  const [success, setSuccess] = useState("");
 
   async function loadUsers() {
     setLoading(true);
@@ -116,6 +117,31 @@ export default function UsersPanel() {
     if (response.ok) await loadUsers();
   }
 
+  async function resetPassword(user: UserItem) {
+    const newPassword = window.prompt(`Введите новый пароль для ${user.username} (минимум 6 символов):`);
+    if (newPassword === null) return;
+    if (newPassword.length < 6) {
+      setError("Новый пароль должен содержать не менее 6 символов.");
+      setSuccess("");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/users", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: user.id, newPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось изменить пароль");
+      setError("");
+      setSuccess(`Пароль пользователя ${user.username} обновлён.`);
+    } catch (reason) {
+      setSuccess("");
+      setError(reason instanceof Error ? reason.message : "Ошибка сброса пароля");
+    }
+  }
+
   async function reviewRegistration(registration: Registration, action: "approve" | "reject") {
     const response = await fetch("/api/registrations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: registration.id, action }) });
     const data = await response.json();
@@ -127,6 +153,7 @@ export default function UsersPanel() {
     <div className="fade-in">
       <PageHeader icon={UserCog} eyebrow="Управление доступом" title="Пользователи" description="Аккаунты, роли и заявки на подключение" actions={<button onClick={() => setModalOpen(true)} className={buttonPrimaryClassName}><Plus size={16} />Создать пользователя</button>} />
       {error && <ErrorNotice message={error} />}
+      {success && <div role="status" className="mb-4 rounded-xl border border-emerald-800/60 bg-emerald-950/25 px-4 py-3 text-sm text-emerald-200">{success}</div>}
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-violet-500/10 p-2.5 text-violet-300"><Users size={18} /></span><div><p className="text-xs text-slate-400">Всего аккаунтов</p><p className="text-xl font-bold text-white">{users.length}</p></div></div></div>
         <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-emerald-500/10 p-2.5 text-emerald-300"><ShieldCheck size={18} /></span><div><p className="text-xs text-slate-400">Активны</p><p className="text-xl font-bold text-white">{activeCount}</p></div></div></div>
@@ -139,7 +166,7 @@ export default function UsersPanel() {
       {loading ? <LoadingState /> : tab === "users" ? (
         <SectionCard title="Аккаунты системы" description="Настройка ролей и доступа к панели">
           {users.length === 0 ? <EmptyState title="Пользователей нет" description="Создайте аккаунт или одобрите заявку на доступ." icon={UserCog} /> : (
-            <div className="overflow-x-auto"><table className="w-full min-w-[760px]"><thead><tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Пользователь</th><th className="px-3 py-3">Роль</th><th className="px-3 py-3">Создан</th><th className="px-3 py-3">Последний вход</th><th className="px-3 py-3">Статус</th><th className="px-3 py-3 text-right">Действия</th></tr></thead><tbody>{users.map((user) => <tr key={user.id} className="border-b border-slate-800/70 last:border-0 hover:bg-slate-800/25"><td className="px-3 py-4"><div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-xs font-bold text-violet-200">{user.username.slice(0,2).toUpperCase()}</div><div><p className="font-medium text-white">{user.username}</p><p className="mt-0.5 text-[11px] text-slate-500">{user.createdBy ? `Добавил ${user.createdBy}` : "Основной аккаунт"}</p></div></div></td><td className="px-3 py-4"><select disabled={user.role === "owner"} value={user.role} onChange={(e) => void updateUser(user, { role: e.target.value })} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200">{["owner","admin","viewer"].map((item) => <option key={item} value={item}>{roleLabel[item]}</option>)}</select></td><td className="px-3 py-4 text-xs text-slate-400">{formatDateTime(user.createdAt, true)}</td><td className="px-3 py-4 text-xs text-slate-400">{formatDateTime(user.lastLogin, true)}</td><td className="px-3 py-4"><Badge tone={user.isActive ? "green" : "red"}>{user.isActive ? "Активен" : "Отключён"}</Badge></td><td className="px-3 py-4"><div className="flex justify-end gap-1"><button disabled={user.role === "owner"} onClick={() => void updateUser(user, { isActive: !user.isActive })} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-400 hover:text-white disabled:opacity-30">{user.isActive ? "Отключить" : "Включить"}</button><button disabled={user.role === "owner"} onClick={() => void deleteUser(user)} className="rounded-lg p-2 text-slate-600 hover:bg-rose-950/50 hover:text-rose-300 disabled:opacity-30"><X size={14} /></button></div></td></tr>)}</tbody></table></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[760px]"><thead><tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Пользователь</th><th className="px-3 py-3">Роль</th><th className="px-3 py-3">Создан</th><th className="px-3 py-3">Последний вход</th><th className="px-3 py-3">Статус</th><th className="px-3 py-3 text-right">Действия</th></tr></thead><tbody>{users.map((user) => <tr key={user.id} className="border-b border-slate-800/70 last:border-0 hover:bg-slate-800/25"><td className="px-3 py-4"><div className="flex items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/10 text-xs font-bold text-violet-200">{user.username.slice(0,2).toUpperCase()}</div><div><p className="font-medium text-white">{user.username}</p><p className="mt-0.5 text-[11px] text-slate-500">{user.createdBy ? `Добавил ${user.createdBy}` : "Основной аккаунт"}</p></div></div></td><td className="px-3 py-4"><select disabled={user.role === "owner"} value={user.role} onChange={(e) => void updateUser(user, { role: e.target.value })} className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200">{["owner","admin","viewer"].map((item) => <option key={item} value={item}>{roleLabel[item]}</option>)}</select></td><td className="px-3 py-4 text-xs text-slate-400">{formatDateTime(user.createdAt, true)}</td><td className="px-3 py-4 text-xs text-slate-400">{formatDateTime(user.lastLogin, true)}</td><td className="px-3 py-4"><Badge tone={user.isActive ? "green" : "red"}>{user.isActive ? "Активен" : "Отключён"}</Badge></td><td className="px-3 py-4"><div className="flex justify-end gap-1"><button disabled={user.role === "owner"} onClick={() => void updateUser(user, { isActive: !user.isActive })} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-400 hover:text-white disabled:opacity-30">{user.isActive ? "Отключить" : "Включить"}</button><button disabled={user.role === "owner"} onClick={() => void resetPassword(user)} title="Сбросить пароль" aria-label={`Сбросить пароль для ${user.username}`} className="rounded-lg p-2 text-slate-600 hover:bg-blue-950/50 hover:text-blue-300 disabled:opacity-30"><KeyRound size={14} /></button><button disabled={user.role === "owner"} onClick={() => void deleteUser(user)} className="rounded-lg p-2 text-slate-600 hover:bg-rose-950/50 hover:text-rose-300 disabled:opacity-30"><X size={14} /></button></div></td></tr>)}</tbody></table></div>
           )}
         </SectionCard>
       ) : (

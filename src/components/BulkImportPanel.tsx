@@ -11,22 +11,33 @@ import {
   SectionCard,
 } from "@/components/ui";
 
-const template = `язык: ru
-сервер: 19
-номер жб: 4113357
-от кого: Maxim_Vpotoke
-на кого: Hanbenri_Kamssynt
-кто обработал: Derek_Gold
-время подачи: 08.11.2026, 22:07:51
-время закрытия: 08.11.2026, 22:09:55`;
+const template = `ru
+19
+4113357
+Maxim_Vpotoke
+Hanbenri_Kamssynt
+Derek_Gold
+08.11.2026, 22:07:51
+08.11.2026, 22:09:55
+ru
+19
+4113358
+Player_Two
+Player_Three
+Admin_One
+08.11.2026, 23:00:00
+08.11.2026, 23:05:00`;
 
 const fieldLabels = ["Язык", "Сервер", "Номер жалобы", "От кого", "На кого", "Обработал", "Подана", "Закрыта"];
+
+type ImportError = { block: number; error: string };
+type ImportResult = { inserted: number; skipped: number; total: number; errors: ImportError[] };
 
 export default function BulkImportPanel() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [result, setResult] = useState<number | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
   const lineCount = useMemo(() => text.split("\n").filter((line) => line.trim()).length, [text]);
   const blockCount = Math.floor(lineCount / 8);
 
@@ -42,9 +53,19 @@ export default function BulkImportPanel() {
         body: JSON.stringify({ text }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Не удалось загрузить жалобы");
-      setResult(data.inserted ?? 0);
-      setText("");
+      const importResult: ImportResult = {
+        inserted: Number(data.inserted ?? 0),
+        skipped: Number(data.skipped ?? 0),
+        total: Number(data.total ?? 0),
+        errors: Array.isArray(data.errors) ? data.errors : [],
+      };
+      if (!response.ok) {
+        setError(data.error || "Не удалось загрузить жалобы");
+        if (importResult.errors.length > 0) setResult(importResult);
+        return;
+      }
+      setResult(importResult);
+      if (importResult.errors.length === 0 && (importResult.inserted > 0 || importResult.skipped > 0)) setText("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Ошибка загрузки");
     } finally {
@@ -77,7 +98,19 @@ export default function BulkImportPanel() {
             </div>
           </form>
           {error && <div className="mt-4"><ErrorNotice message={error} /></div>}
-          {result !== null && <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-800/70 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200"><CheckCircle2 size={17} />Добавлено жалоб: {result}</div>}
+          {result !== null && (
+            <div className="mt-4 rounded-xl border border-emerald-800/70 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
+              <div className="flex items-center gap-2 font-medium"><CheckCircle2 size={17} />Обработано блоков: {result.total}</div>
+              <p className="mt-2 text-emerald-300">Добавлено новых жалоб: <strong>{result.inserted}</strong></p>
+              {result.skipped > 0 && <p className="mt-1 text-amber-300">Пропущено дубликатов: <strong>{result.skipped}</strong></p>}
+              {result.errors.length > 0 && (
+                <div className="mt-3 space-y-1 border-t border-slate-800 pt-3">
+                  <p className="font-semibold text-amber-300">Ошибки в блоках:</p>
+                  {result.errors.map((item) => <p key={item.block} className="text-xs text-rose-300">Блок {item.block}: {item.error}</p>)}
+                </div>
+              )}
+            </div>
+          )}
         </SectionCard>
 
         <div className="space-y-5">

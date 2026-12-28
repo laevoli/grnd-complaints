@@ -7,12 +7,13 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   try {
     const { id } = await params;
     const body = await req.json();
-    const { username, level, photoUrl, onVacation, vacationStart, vacationEnd, instructionPassed } = body;
+    const { username, level, photoUrl, discordTag, onVacation, vacationStart, vacationEnd, instructionPassed } = body;
     const updated = await db.update(admins)
       .set({
         username,
         level: Number(level),
         photoUrl: photoUrl || null,
+        ...(discordTag !== undefined ? { discordTag: typeof discordTag === "string" ? discordTag.trim() || null : null } : {}),
         onVacation: Boolean(onVacation),
         vacationStart: vacationStart || null,
         vacationEnd: vacationEnd || null,

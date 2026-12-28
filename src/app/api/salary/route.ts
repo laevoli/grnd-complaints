@@ -73,27 +73,33 @@ export async function GET(req: Request) {
 
     const RATE = 5;
 
-    const salaryData = weekComplaints.map((item) => {
-      const adminBonuses = weekBonuses.filter((b) => b.adminName === item.admin);
-      const bonusTotal = adminBonuses.reduce((sum, b) => sum + b.amount, 0);
-      const base = item.count * RATE;
+    const complaintCounts = new Map(weekComplaints.map((item) => [item.admin, Number(item.count)]));
+    const adminNames = new Set([
+      ...weekComplaints.map((item) => item.admin),
+      ...weekBonuses.map((bonus) => bonus.adminName),
+    ]);
+    const salaryData = [...adminNames].map((admin) => {
+      const adminBonuses = weekBonuses.filter((bonus) => bonus.adminName === admin);
+      const bonusTotal = adminBonuses.reduce((sum, bonus) => sum + bonus.amount, 0);
+      const complaintCount = complaintCounts.get(admin) ?? 0;
+      const base = complaintCount * RATE;
 
       return {
-        admin: item.admin,
-        complaints: item.count,
+        admin,
+        complaints: complaintCount,
         base,
-        bonuses: adminBonuses.map((b) => ({
-          id: b.id,
-          type: b.type,
-          amount: b.amount,
+        bonuses: adminBonuses.map((bonus) => ({
+          id: bonus.id,
+          type: bonus.type,
+          amount: bonus.amount,
         })),
         bonusTotal,
         total: base + bonusTotal,
       };
     });
 
-    // Сортировка по количеству жалоб (убывание)
-    salaryData.sort((a, b) => b.complaints - a.complaints);
+    // Сначала показываем лидеров по жалобам, затем получателей бонусов без жалоб.
+    salaryData.sort((a, b) => b.complaints - a.complaints || b.total - a.total);
 
     return NextResponse.json({
       weekKey,

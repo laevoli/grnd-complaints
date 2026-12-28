@@ -19,7 +19,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { username, level, photoUrl, onVacation, vacationStart, vacationEnd, instructionPassed } = body;
+    const { username, level, photoUrl, discordTag, onVacation, vacationStart, vacationEnd, instructionPassed } = body;
     if (!username || !level) {
       return NextResponse.json({ error: "username and level are required" }, { status: 400 });
     }
@@ -27,6 +27,7 @@ export async function POST(req: NextRequest) {
       username,
       level: Number(level),
       photoUrl: photoUrl || null,
+      discordTag: typeof discordTag === "string" ? discordTag.trim() || null : null,
       onVacation: Boolean(onVacation),
       vacationStart: vacationStart || null,
       vacationEnd: vacationEnd || null,

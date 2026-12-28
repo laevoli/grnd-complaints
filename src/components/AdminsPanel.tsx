@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BookOpenCheck, CalendarDays, Check, Pencil, Plane, Plus, ShieldCheck, Star, Trash2, Users, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BookOpenCheck, CalendarDays, Check, Pencil, Plane, Plus, Search, ShieldCheck, Star, Trash2, Users, X } from "lucide-react";
 import {
   Badge,
   buttonPrimaryClassName,
@@ -21,6 +21,7 @@ type Admin = {
   username: string;
   level: number;
   photoUrl?: string | null;
+  discordTag?: string | null;
   onVacation: boolean;
   vacationStart?: string | null;
   vacationEnd?: string | null;
@@ -28,12 +29,20 @@ type Admin = {
 };
 
 type AdminForm = Omit<Admin, "id">;
-const blankForm: AdminForm = { username: "", level: 1, photoUrl: "", onVacation: false, vacationStart: "", vacationEnd: "", instructionPassed: false };
+const blankForm: AdminForm = { username: "", level: 1, photoUrl: "", discordTag: "", onVacation: false, vacationStart: "", vacationEnd: "", instructionPassed: false };
+
+function formatDiscordLabel(discordTag?: string | null) {
+  const tag = discordTag?.trim();
+  if (!tag) return "";
+  if (/^\d{17,20}$/.test(tag)) return `ID ${tag}`;
+  return tag.startsWith("@") ? tag : `@${tag}`;
+}
 
 export default function AdminsPanel() {
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Admin | null>(null);
   const [form, setForm] = useState<AdminForm>(blankForm);
@@ -77,6 +86,15 @@ export default function AdminsPanel() {
     return () => { active = false; };
   }, []);
 
+  const filteredAdmins = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    if (!normalizedQuery) return admins;
+    return admins.filter((admin) =>
+      admin.username.toLowerCase().includes(normalizedQuery)
+      || (admin.discordTag ?? "").toLowerCase().includes(normalizedQuery),
+    );
+  }, [admins, query]);
+
   function openCreate() {
     setEditing(null);
     setForm(blankForm);
@@ -89,6 +107,7 @@ export default function AdminsPanel() {
       username: admin.username,
       level: admin.level,
       photoUrl: admin.photoUrl ?? "",
+      discordTag: admin.discordTag ?? "",
       onVacation: admin.onVacation,
       vacationStart: admin.vacationStart ?? "",
       vacationEnd: admin.vacationEnd ?? "",
@@ -153,24 +172,44 @@ export default function AdminsPanel() {
         <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-200"><Plane size={19} /></span><div><p className="text-xs text-slate-400">В отпуске</p><p className="text-xl font-bold text-white">{admins.filter((a) => a.onVacation).length}</p></div></div></div>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <label className="relative block w-full sm:max-w-md">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className={`${inputClassName} w-full pl-9`}
+            placeholder="Поиск по никнейму или Discord…"
+            aria-label="Поиск администратора"
+          />
+        </label>
+        <span className="text-xs text-slate-500">Найдено: {filteredAdmins.length} из {admins.length}</span>
+      </div>
+
       {loading ? <LoadingState /> : admins.length === 0 ? (
         <EmptyState title="Список пока пуст" description="Добавьте первого администратора, чтобы начать вести статистику." icon={Users} />
+      ) : filteredAdmins.length === 0 ? (
+        <EmptyState title="Администраторы не найдены" description="Измените запрос или очистите поле поиска." icon={Search} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {admins.map((admin) => (
+          {filteredAdmins.map((admin) => (
             <SectionCard key={admin.id} className="relative overflow-hidden" bodyClassName="p-4">
               <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-indigo-500" />
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   {admin.photoUrl ? <div role="img" aria-label={`Фото ${admin.username}`} className="h-12 w-12 shrink-0 rounded-xl border border-slate-700 bg-cover bg-center" style={{ backgroundImage: `url("${admin.photoUrl}")` }} /> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600/30 to-indigo-500/20 text-sm font-bold text-violet-100">{initials(admin.username)}</div>}
-                  <div className="min-w-0"><h3 className="truncate font-semibold text-white">{admin.username}</h3><p className="mt-1 text-xs text-slate-500">Уровень {admin.level}</p></div>
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold text-white">{admin.username}</h3>
+                    <p className="mt-1 text-xs text-slate-500">Уровень {admin.level}</p>
+                    {admin.discordTag?.trim() && <p className="mt-1 truncate text-[11px] text-indigo-300">Discord: {formatDiscordLabel(admin.discordTag)}</p>}
+                  </div>
                 </div>
                 <div className="flex gap-1">
                   <button title="Редактировать" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-800 hover:text-white" onClick={() => openEdit(admin)}><Pencil size={15} className="mx-auto" /></button>
                   <button title="Удалить" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-rose-950/60 hover:text-rose-300" onClick={() => void removeAdmin(admin)}><Trash2 size={15} className="mx-auto" /></button>
                 </div>
               </div>
-              <div className="mt-3 flex items-center gap-1 text-amber-300">{Array.from({ length: 5 }, (_, i) => <Star key={i} size={13} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-700"} />)}<span className="ml-1 text-[11px] text-slate-500">{admin.level}/5</span></div>
+              <div className="mt-3 flex items-center gap-1 text-amber-300">{Array.from({ length: admin.level === 6 ? 6 : 5 }, (_, i) => <Star key={i} size={13} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-700"} />)}<span className="ml-1 text-[11px] text-slate-500">{admin.level}/{admin.level === 6 ? 6 : 5}</span></div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Badge tone={admin.onVacation ? "amber" : "green"}>{admin.onVacation ? <><Plane size={12} />Отпуск</> : "На смене"}</Badge>
                 <Badge tone={admin.instructionPassed ? "blue" : "gray"}>{admin.instructionPassed ? <><Check size={12} />Инструктаж пройден</> : <><BookOpenCheck size={12} />Инструктаж</>}</Badge>
@@ -191,7 +230,8 @@ export default function AdminsPanel() {
             <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-violet-300">Команда</p><h3 className="mt-1 text-xl font-bold text-white">{editing ? "Редактировать администратора" : "Новый администратор"}</h3></div><button type="button" onClick={() => setModalOpen(false)} className="text-slate-500 hover:text-white"><X size={19} /></button></div>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-xs font-medium text-slate-400">Никнейм<input required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="Derek_Gold" /></label>
-              <label className="text-xs font-medium text-slate-400">Уровень<select value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} className={`${inputClassName} mt-1.5`}>{[1,2,3,4,5].map((level) => <option key={level} value={level}>Уровень {level}</option>)}</select></label>
+              <label className="text-xs font-medium text-slate-400">Уровень<select value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} className={`${inputClassName} mt-1.5`}>{[1,2,3,4,5,6].map((level) => <option key={level} value={level}>Уровень {level}</option>)}</select></label>
+              <label className="text-xs font-medium text-slate-400">Discord Tag / ID<input value={form.discordTag ?? ""} onChange={(e) => setForm({ ...form, discordTag: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="@tag или Discord ID" /></label>
               <label className="text-xs font-medium text-slate-400 sm:col-span-2">Фото URL<input value={form.photoUrl ?? ""} onChange={(e) => setForm({ ...form, photoUrl: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="https://..." /></label>
               <label className="text-xs font-medium text-slate-400">Начало отпуска<input type="date" value={form.vacationStart ?? ""} onChange={(e) => setForm({ ...form, vacationStart: e.target.value })} className={`${inputClassName} mt-1.5`} /></label>
               <label className="text-xs font-medium text-slate-400">Конец отпуска<input type="date" value={form.vacationEnd ?? ""} onChange={(e) => setForm({ ...form, vacationEnd: e.target.value })} className={`${inputClassName} mt-1.5`} /></label>

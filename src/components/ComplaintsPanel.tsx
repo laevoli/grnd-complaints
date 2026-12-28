@@ -25,10 +25,24 @@ type Complaint = {
   closedAt: string;
 };
 
+function formatDuration(submittedAt: string, closedAt: string) {
+  const difference = Date.parse(closedAt) - Date.parse(submittedAt);
+  if (!Number.isFinite(difference) || difference < 0) return "—";
+
+  const totalSeconds = Math.floor(difference / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) return `${hours}ч ${minutes}м`;
+  if (minutes > 0) return `${minutes}м ${seconds}с`;
+  return `${seconds}с`;
+}
+
 export default function ComplaintsPanel() {
   const [items, setItems] = useState<Complaint[]>([]);
   const [query, setQuery] = useState("");
   const [server, setServer] = useState("all");
+  const [processor, setProcessor] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -72,10 +86,13 @@ export default function ComplaintsPanel() {
   }, []);
 
   const servers = useMemo(() => Array.from(new Set(items.map((item) => item.server))).sort(), [items]);
+  const processors = useMemo(() => Array.from(new Set(items.map((item) => item.processedBy))).sort(), [items]);
   const filtered = useMemo(() => items.filter((item) => {
     const searchable = `${item.complaintNumber} ${item.reportedBy} ${item.reportedAgainst} ${item.processedBy}`.toLowerCase();
-    return searchable.includes(query.toLowerCase()) && (server === "all" || item.server === server);
-  }), [items, query, server]);
+    return searchable.includes(query.toLowerCase())
+      && (server === "all" || item.server === server)
+      && (processor === "all" || item.processedBy === processor);
+  }), [items, query, server, processor]);
   const pageSize = 25;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -98,12 +115,13 @@ export default function ComplaintsPanel() {
         action={<div className="flex flex-wrap gap-2">
           <label className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input value={query} onChange={(e) => { setQuery(e.target.value); setCurrentPage(1); }} className={`${inputClassName} w-52 !py-2 pl-9`} placeholder="Поиск…" /></label>
           <select value={server} onChange={(e) => { setServer(e.target.value); setCurrentPage(1); }} className={`${inputClassName} w-36 !py-2`}><option value="all">Все серверы</option>{servers.map((value) => <option key={value} value={value}>Сервер {value}</option>)}</select>
+          <select value={processor} onChange={(e) => { setProcessor(e.target.value); setCurrentPage(1); }} className={`${inputClassName} w-44 !py-2`} aria-label="Фильтр по обработавшему"><option value="all">Все обработавшие</option>{processors.map((value) => <option key={value} value={value}>{value}</option>)}</select>
         </div>}
       >
         {loading ? <LoadingState /> : filtered.length === 0 ? <EmptyState title="Жалобы не найдены" description={items.length ? "Измените параметры поиска." : "Загрузите первую жалобу, чтобы она появилась в журнале."} icon={FileText} /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px]">
-              <thead><tr className="border-b border-slate-800 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Жалоба</th><th className="px-3 py-3">Участники</th><th className="px-3 py-3">Обработал</th><th className="px-3 py-3">Подана</th><th className="px-3 py-3">Закрыта</th><th className="px-3 py-3">Сервер</th><th className="px-3 py-3"></th></tr></thead>
+            <table className="w-full min-w-[1020px]">
+              <thead><tr className="border-b border-slate-800 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Жалоба</th><th className="px-3 py-3">Участники</th><th className="px-3 py-3">Обработал</th><th className="px-3 py-3">Подана</th><th className="px-3 py-3">Закрыта</th><th className="px-3 py-3">Время</th><th className="px-3 py-3">Сервер</th><th className="px-3 py-3"></th></tr></thead>
               <tbody>
                 {pageRows.map((item) => (
                   <tr key={item.id} className="border-b border-slate-800/70 last:border-0 hover:bg-slate-800/25">
@@ -112,6 +130,7 @@ export default function ComplaintsPanel() {
                     <td className="px-3 py-4"><span className="rounded-lg bg-violet-500/10 px-2.5 py-1.5 text-xs font-medium text-violet-200">{item.processedBy}</span></td>
                     <td className="px-3 py-4 text-xs text-slate-400">{formatDateTime(item.submittedAt)}</td>
                     <td className="px-3 py-4 text-xs text-slate-400">{formatDateTime(item.closedAt)}</td>
+                    <td className="px-3 py-4"><Badge tone="blue">{formatDuration(item.submittedAt, item.closedAt)}</Badge></td>
                     <td className="px-3 py-4"><Badge tone="gray">#{item.server}</Badge></td>
                     <td className="px-3 py-4 text-right"><button title="Удалить запись" onClick={() => void removeComplaint(item)} className="rounded-lg p-2 text-slate-600 transition hover:bg-rose-950/50 hover:text-rose-300"><Trash2 size={15} /></button></td>
                   </tr>

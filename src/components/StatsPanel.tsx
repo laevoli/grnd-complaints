@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, CalendarDays, Crown, Medal, Star, Users } from "lucide-react";
+import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Copy, Crown, Medal, ShieldAlert, Star, Users } from "lucide-react";
 import {
   Badge,
   EmptyState,
@@ -18,6 +18,7 @@ type AdminStats = {
   id: number;
   username: string;
   level: number;
+  discordTag?: string | null;
   onVacation: boolean;
   instructionPassed: boolean;
   stats: CountStats;
@@ -36,6 +37,8 @@ const emptyUnassigned: StatsResponse["unassigned"] = {
   handlers: [],
 };
 
+const WEEKLY_NORM = 25;
+
 const periods: { key: Period; label: string }[] = [
   { key: "day", label: "День" },
   { key: "week", label: "Неделя" },
@@ -49,12 +52,20 @@ const getCount = (item: { stats: CountStats }, period: Period) =>
 const getSummaryCount = (stats: CountStats, period: Period) =>
   period === "total" ? stats.total : stats[period];
 
+function formatDiscordDisplay(discordTag?: string | null) {
+  const tag = discordTag?.trim();
+  if (!tag) return "";
+  if (/^\d{17,20}$/.test(tag)) return `ID ${tag}`;
+  return tag.startsWith("@") ? tag : `@${tag}`;
+}
+
 export default function StatsPanel() {
   const [admins, setAdmins] = useState<AdminStats[]>([]);
   const [unassigned, setUnassigned] = useState<StatsResponse["unassigned"]>(emptyUnassigned);
   const [period, setPeriod] = useState<Period>("week");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -91,6 +102,32 @@ export default function StatsPanel() {
   const maxCount = Math.max(1, ...ranked.map((admin) => getCount(admin, period)));
   const activeAdmins = admins.filter((admin) => !admin.onVacation).length;
   const topThree = ranked.slice(0, 3);
+  const quotaAdmins = useMemo(() => admins.filter((admin) => admin.level !== 5 && admin.level !== 6), [admins]);
+  const debtors = useMemo(
+    () => quotaAdmins.filter((admin) => admin.stats.week < WEEKLY_NORM).sort((a, b) => a.stats.week - b.stats.week),
+    [quotaAdmins],
+  );
+  const passedNormCount = quotaAdmins.length - debtors.length;
+
+  async function copyDebtorsToClipboard() {
+    if (debtors.length === 0) return;
+    const lines = debtors.map((admin, index) => {
+      const tag = admin.discordTag?.trim();
+      const mention = tag
+        ? (/^\d{17,20}$/.test(tag) ? ` (<@${tag}>)` : ` (@${tag.replace(/^@/, "")})`)
+        : "";
+      const vacation = admin.onVacation ? " (в отпуске)" : "";
+      return `${index + 1}. ${admin.username}${mention} — ${admin.stats.week}/${WEEKLY_NORM} ЖБ, осталось ${WEEKLY_NORM - admin.stats.week}${vacation}`;
+    });
+
+    try {
+      await navigator.clipboard.writeText(`Должники по недельной норме (${WEEKLY_NORM} ЖБ):\n${lines.join("\n")}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setError("Не удалось скопировать список. Проверьте разрешение браузера на доступ к буферу обмена.");
+    }
+  }
 
   return (
     <div className="fade-in">
@@ -132,6 +169,45 @@ export default function StatsPanel() {
             <MetricCard label="Вне списка" value={unassignedCount} detail={`${unassigned.handlers.length} имён без карточки`} icon={AlertTriangle} tone="amber" />
           </div>
 
+          <section className="mb-6 rounded-2xl border border-rose-900/50 bg-slate-900/70 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-rose-800/70 bg-rose-500/10 text-rose-300"><ShieldAlert size={20} /></span>
+                <div>
+                  <h2 className="font-semibold text-white">Недельная норма ({WEEKLY_NORM} ЖБ)</h2>
+                  <p className="mt-1 text-xs text-slate-400">Администраторы 5-го и 6-го уровней в норму не включаются. Выполнили: {passedNormCount} из {quotaAdmins.length}.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void copyDebtorsToClipboard()}
+                disabled={debtors.length === 0}
+                className="inline-flex items-center gap-2 rounded-xl border border-rose-800/70 bg-rose-950/40 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-900/60 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {copied ? <CheckCircle2 size={15} /> : <Copy size={15} />}
+                {copied ? "Скопировано" : "Скопировать список должников"}
+              </button>
+            </div>
+            {debtors.length === 0 ? (
+              <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/25 px-4 py-3 text-sm text-emerald-200"><CheckCircle2 size={16} />Все отслеживаемые администраторы выполнили норму.</div>
+            ) : (
+              <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {debtors.map((admin) => (
+                  <div key={admin.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/45 px-3.5 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-white">{admin.username}</p>
+                      <p className="mt-1 truncate text-[11px] text-slate-500">{admin.discordTag ? formatDiscordDisplay(admin.discordTag) : `Уровень ${admin.level}`}{admin.onVacation ? " · В отпуске" : ""}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-bold text-rose-300">{admin.stats.week}/{WEEKLY_NORM}</p>
+                      <p className="text-[10px] text-slate-500">не хватает {WEEKLY_NORM - admin.stats.week}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
           <div className="mb-6 grid gap-4 lg:grid-cols-[1.15fr_1fr]">
             <SectionCard title="Лидеры периода" description="Топ администраторов из текущего списка команды">
               <div className="grid gap-3 md:grid-cols-3">
@@ -150,7 +226,7 @@ export default function StatsPanel() {
                         <span className="pb-1 text-xs text-slate-500">жалоб</span>
                       </div>
                       <div className="mt-3 flex gap-1 text-amber-300">
-                        {Array.from({ length: 5 }, (_, i) => <Star key={i} size={12} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-700"} />)}
+                        {Array.from({ length: admin.level === 6 ? 6 : 5 }, (_, i) => <Star key={i} size={12} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-700"} />)}
                       </div>
                     </div>
                   );

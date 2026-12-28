@@ -140,6 +140,7 @@ export default function AdminsPanel() {
   return (
     <div className="fade-in">
       <PageHeader
+        icon={Users}
         eyebrow="Состав команды"
         title="Администраторы"
         description="Уровни, статусы и данные сотрудников"
@@ -147,9 +148,9 @@ export default function AdminsPanel() {
       />
       {error && <ErrorNotice message={error} />}
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300"><Users size={19} /></span><div><p className="text-xs text-slate-400">Всего в составе</p><p className="text-xl font-bold text-white">{admins.length}</p></div></div></div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-300"><ShieldCheck size={19} /></span><div><p className="text-xs text-slate-400">Инструктаж пройден</p><p className="text-xl font-bold text-white">{admins.filter((a) => a.instructionPassed).length}</p></div></div></div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-200"><Plane size={19} /></span><div><p className="text-xs text-slate-400">В отпуске</p><p className="text-xl font-bold text-white">{admins.filter((a) => a.onVacation).length}</p></div></div></div>
+        <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300"><Users size={19} /></span><div><p className="text-xs text-slate-400">Всего в составе</p><p className="text-xl font-bold text-white">{admins.length}</p></div></div></div>
+        <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-300"><ShieldCheck size={19} /></span><div><p className="text-xs text-slate-400">Инструктаж пройден</p><p className="text-xl font-bold text-white">{admins.filter((a) => a.instructionPassed).length}</p></div></div></div>
+        <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-200"><Plane size={19} /></span><div><p className="text-xs text-slate-400">В отпуске</p><p className="text-xl font-bold text-white">{admins.filter((a) => a.onVacation).length}</p></div></div></div>
       </div>
 
       {loading ? <LoadingState /> : admins.length === 0 ? (
@@ -186,7 +187,7 @@ export default function AdminsPanel() {
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
-          <form onSubmit={saveAdmin} className="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
+          <form onSubmit={saveAdmin} className="glass-surface w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
             <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-violet-300">Команда</p><h3 className="mt-1 text-xl font-bold text-white">{editing ? "Редактировать администратора" : "Новый администратор"}</h3></div><button type="button" onClick={() => setModalOpen(false)} className="text-slate-500 hover:text-white"><X size={19} /></button></div>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-xs font-medium text-slate-400">Никнейм<input required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="Derek_Gold" /></label>

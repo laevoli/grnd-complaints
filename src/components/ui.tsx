@@ -1,17 +1,17 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { AlertCircle, LoaderCircle, SearchX } from "lucide-react";
+import { AlertCircle, LoaderCircle, SearchX, Sparkles } from "lucide-react";
 
 export const inputClassName =
-  "w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20";
+  "w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2.5 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-cyan-400/70 focus:ring-2 focus:ring-violet-400/20";
 
 export const selectClassName = inputClassName;
 
 export const buttonPrimaryClassName =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/30 transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "site-button site-button--primary inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-950/30 transition disabled:cursor-not-allowed disabled:opacity-50";
 
 export const buttonSecondaryClassName =
-  "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:border-slate-600 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50";
+  "site-button site-button--secondary inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:border-slate-600 hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50";
 
 export const iconButtonClassName =
   "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-900 text-slate-400 transition hover:border-violet-500/50 hover:bg-violet-500/10 hover:text-violet-200";
@@ -21,22 +21,27 @@ export function PageHeader({
   title,
   description,
   actions,
+  icon: Icon = Sparkles,
 }: {
   eyebrow?: string;
   title: string;
   description: string;
   actions?: ReactNode;
+  icon?: LucideIcon;
 }) {
   return (
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        {eyebrow && (
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-violet-300/80">
-            {eyebrow}
-          </p>
-        )}
-        <h2 className="text-2xl font-bold tracking-tight text-white">{title}</h2>
-        <p className="mt-1 text-sm text-slate-400">{description}</p>
+      <div className="flex items-start gap-3">
+        <span className="page-heading-icon" aria-hidden="true"><Icon size={21} /></span>
+        <div>
+          {eyebrow && (
+            <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-violet-200/90">
+              {eyebrow}
+            </p>
+          )}
+          <h2 className="text-2xl font-bold tracking-tight text-white">{title}</h2>
+          <p className="mt-1 max-w-3xl text-sm text-slate-300/75">{description}</p>
+        </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -59,7 +64,7 @@ export function SectionCard({
   bodyClassName?: string;
 }) {
   return (
-    <section className={`rounded-2xl border border-slate-800 bg-slate-900/65 shadow-xl shadow-black/10 ${className}`}>
+    <section className={`glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 shadow-xl shadow-black/10 ${className}`}>
       {(title || description || action) && (
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/90 px-5 py-4">
           <div>
@@ -120,7 +125,7 @@ export function MetricCard({
   }[tone];
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-4 shadow-lg shadow-black/10">
+    <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4 shadow-lg shadow-black/10">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-slate-400">{label}</p>

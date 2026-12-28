@@ -5,6 +5,8 @@ $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [System.IO.Path]::
 $testRoot = Join-Path $tempRoot "admintrack-updater-smoke"
 $origin = Join-Path $testRoot "origin.git"
 $seed = Join-Path $testRoot "seed"
+$installerSource = Join-Path $testRoot "installer-source"
+$freshTarget = Join-Path $testRoot "fresh-install"
 $happyClone = Join-Path $testRoot "happy-clone"
 $dirtyClone = Join-Path $testRoot "dirty-clone"
 $conflictClone = Join-Path $testRoot "conflict-clone"
@@ -14,6 +16,7 @@ if (Test-Path $testRoot) {
 }
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 New-Item -ItemType Directory -Path $seed | Out-Null
+New-Item -ItemType Directory -Path $installerSource | Out-Null
 
 function Invoke-Git {
   param(
@@ -29,9 +32,10 @@ function Invoke-Git {
 }
 
 function Invoke-Updater {
-  param([Parameter(Mandatory = $true)][string]$Path)
+  param([Parameter(Mandatory = $true)][string]$TargetPath)
 
-  Push-Location -LiteralPath $Path
+  $env:ADMINTRACK_INSTALLER_TARGET = $TargetPath
+  Push-Location -LiteralPath $installerSource
   try {
     $output = & cmd.exe /d /c update.bat 2>&1
     $exitCode = $LASTEXITCODE
@@ -93,10 +97,14 @@ module.exports = true;
 @'
 const check = process.argv[2] || "command";
 require("updater-test-dep");
+if (check === "dev" && process.env.ADMINTRACK_READ_ONLY !== "true") {
+  console.error("Installer did not enable read-only mode for the local preview.");
+  process.exit(1);
+}
 console.log(`${check} passed`);
 '@ | Set-Content -LiteralPath (Join-Path $seed "smoke.js") -Encoding utf8
 Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v1" -Encoding utf8
-Copy-Item -LiteralPath (Join-Path $repoRoot "update.bat") -Destination (Join-Path $seed "update.bat")
+Copy-Item -LiteralPath (Join-Path $repoRoot "update.bat") -Destination (Join-Path $installerSource "update.bat")
 
 Push-Location -LiteralPath $seed
 try {
@@ -107,23 +115,49 @@ finally {
   Pop-Location
 }
 
-Invoke-Git $seed @("add", "package.json", "package-lock.json", "app-version.txt", "update.bat", "smoke.js", "fixtures") | Out-Null
+Invoke-Git $seed @("add", "package.json", "package-lock.json", "app-version.txt", "smoke.js", "fixtures") | Out-Null
 Invoke-Git $seed @("commit", "-m", "Create updater smoke-test base") | Out-Null
 $baseCommit = (Invoke-Git $seed @("rev-parse", "HEAD") | Select-Object -Last 1).ToString().Trim()
 Invoke-Git $seed @("push", "-u", "origin", "main") | Out-Null
 
-# Advance the remote after cloning to exercise a real fast-forward update.
-& git clone $origin $happyClone 2>&1 | Write-Host
-if ($LASTEXITCODE -ne 0) { throw "Could not clone the temporary repository for the success test." }
-Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v2" -Encoding utf8
-Invoke-Git $seed @("add", "app-version.txt") | Out-Null
-Invoke-Git $seed @("commit", "-m", "Publish a test update") | Out-Null
-Invoke-Git $seed @("push", "origin", "main") | Out-Null
-
 $previousPauseSetting = $env:ADMINTRACK_UPDATER_NO_PAUSE
+$previousInstallerRepo = $env:ADMINTRACK_INSTALLER_REPO_URL
+$previousInstallerBranch = $env:ADMINTRACK_INSTALLER_BRANCH
+$previousOpenVscode = $env:ADMINTRACK_UPDATER_OPEN_VSCODE
+$previousCopyEnv = $env:ADMINTRACK_INSTALLER_COPY_ENV
+$previousTarget = $env:ADMINTRACK_INSTALLER_TARGET
 $env:ADMINTRACK_UPDATER_NO_PAUSE = "1"
+$env:ADMINTRACK_INSTALLER_REPO_URL = $origin
+$env:ADMINTRACK_INSTALLER_BRANCH = "main"
+$env:ADMINTRACK_UPDATER_OPEN_VSCODE = "0"
+$env:ADMINTRACK_INSTALLER_COPY_ENV = "no"
 try {
-  Write-Host "Testing clean fast-forward update, first-time npm ci, checks, and dev launch..."
+  # Advance the isolated remote, then verify a completely fresh install.
+  Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v2" -Encoding utf8
+  Invoke-Git $seed @("add", "app-version.txt") | Out-Null
+  Invoke-Git $seed @("commit", "-m", "Publish a test update") | Out-Null
+  Invoke-Git $seed @("push", "origin", "main") | Out-Null
+
+  Write-Host "Testing fresh clone, locked npm install, code checks, read-only environment, and local launch..."
+  $fresh = Invoke-Updater $freshTarget
+  if ($fresh.ExitCode -ne 0) {
+    throw "The fresh install failed with exit code $($fresh.ExitCode):`n$($fresh.Output)"
+  }
+  if ((Get-Content -LiteralPath (Join-Path $freshTarget "app-version.txt") -Raw).Trim() -ne "v2") {
+    throw "The fresh installer did not clone the latest remote version."
+  }
+  if (-not (Test-Path (Join-Path $freshTarget "node_modules\updater-test-dep\package.json"))) {
+    throw "The fresh installer did not install dependencies."
+  }
+  Assert-Contains $fresh.Output "typecheck passed" "Fresh install"
+  Assert-Contains $fresh.Output "lint passed" "Fresh install"
+  Assert-Contains $fresh.Output "dev passed" "Fresh install"
+
+  # Start an older clean clone and verify a safe fast-forward update.
+  & git clone $origin $happyClone 2>&1 | Write-Host
+  if ($LASTEXITCODE -ne 0) { throw "Could not clone the temporary repository for the success test." }
+  Invoke-Git $happyClone @("reset", "--hard", $baseCommit) | Out-Null
+  Write-Host "Testing fast-forward update of an existing clean clone..."
   $success = Invoke-Updater $happyClone
   if ($success.ExitCode -ne 0) {
     throw "The clean update failed with exit code $($success.ExitCode):`n$($success.Output)"
@@ -131,12 +165,9 @@ try {
   if ((Get-Content -LiteralPath (Join-Path $happyClone "app-version.txt") -Raw).Trim() -ne "v2") {
     throw "The clean updater did not apply the remote file update."
   }
-  if (-not (Test-Path (Join-Path $happyClone "node_modules\updater-test-dep\package.json"))) {
-    throw "The updater did not install dependencies in the fresh clone."
-  }
-  Assert-Contains $success.Output "typecheck passed" "Success path"
-  Assert-Contains $success.Output "lint passed" "Success path"
-  Assert-Contains $success.Output "dev passed" "Success path"
+  Assert-Contains $success.Output "typecheck passed" "Fast-forward update"
+  Assert-Contains $success.Output "lint passed" "Fast-forward update"
+  Assert-Contains $success.Output "dev passed" "Fast-forward update"
 
   Write-Host "Testing that tracked local edits stop before merge..."
   & git clone $origin $dirtyClone 2>&1 | Write-Host
@@ -163,7 +194,7 @@ try {
 
   $conflict = Invoke-Updater $conflictClone
   if ($conflict.ExitCode -ne 1) { throw "The updater did not reject an untracked-file conflict (exit $($conflict.ExitCode))." }
-  Assert-Contains $conflict.Output "untracked file would be overwritten" "Untracked-file guard"
+  Assert-Contains $conflict.Output "A local file would be overwritten" "Untracked-file guard"
   if ((Get-Content -LiteralPath (Join-Path $conflictClone "reserved-local.txt") -Raw).Trim() -ne "keep-me") {
     throw "The untracked-file guard changed the local file."
   }
@@ -172,15 +203,14 @@ try {
   }
 }
 finally {
-  if ($null -eq $previousPauseSetting) {
-    Remove-Item Env:ADMINTRACK_UPDATER_NO_PAUSE -ErrorAction SilentlyContinue
-  }
-  else {
-    $env:ADMINTRACK_UPDATER_NO_PAUSE = $previousPauseSetting
-  }
+  if ($null -eq $previousPauseSetting) { Remove-Item Env:ADMINTRACK_UPDATER_NO_PAUSE -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_UPDATER_NO_PAUSE = $previousPauseSetting }
+  if ($null -eq $previousInstallerRepo) { Remove-Item Env:ADMINTRACK_INSTALLER_REPO_URL -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_INSTALLER_REPO_URL = $previousInstallerRepo }
+  if ($null -eq $previousInstallerBranch) { Remove-Item Env:ADMINTRACK_INSTALLER_BRANCH -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_INSTALLER_BRANCH = $previousInstallerBranch }
+  if ($null -eq $previousOpenVscode) { Remove-Item Env:ADMINTRACK_UPDATER_OPEN_VSCODE -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_UPDATER_OPEN_VSCODE = $previousOpenVscode }
+  if ($null -eq $previousCopyEnv) { Remove-Item Env:ADMINTRACK_INSTALLER_COPY_ENV -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_INSTALLER_COPY_ENV = $previousCopyEnv }
+  if ($null -eq $previousTarget) { Remove-Item Env:ADMINTRACK_INSTALLER_TARGET -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_INSTALLER_TARGET = $previousTarget }
 }
 
-Write-Host "All Windows updater smoke tests passed. No real project, environment file, CSV, or PostgreSQL database was used."
-# The expected guard tests launch cmd.exe with exit code 1; clear its native exit code
-# so GitHub's PowerShell wrapper does not mistake those expected failures for test failure.
+Write-Host "All Windows updater smoke tests passed. No real project, environment file, CSV, or PostgreSQL was used."
+# Expected guard failures launch cmd.exe with exit code 1; clear it so CI succeeds.
 $global:LASTEXITCODE = 0

@@ -55,6 +55,7 @@ export default function BulkImportPanel() {
   return (
     <div className="fade-in">
       <PageHeader
+        icon={Upload}
         eyebrow="Импорт данных"
         title="Загрузить жалобы"
         description="Добавьте одну или несколько жалоб одним действием"
@@ -91,7 +92,7 @@ export default function BulkImportPanel() {
               ))}
             </ol>
           </SectionCard>
-          <div className="rounded-2xl border border-violet-900/60 bg-gradient-to-br from-violet-950/50 to-slate-900/80 p-5">
+          <div className="glass-surface rounded-2xl border border-violet-900/60 bg-gradient-to-br from-violet-950/50 to-slate-900/80 p-5">
             <div className="flex items-start gap-3"><div className="rounded-xl bg-violet-500/10 p-2.5 text-violet-300"><AlertCircle size={18} /></div><div><h3 className="font-semibold text-white">Пакетная загрузка</h3><p className="mt-1 text-sm leading-6 text-slate-400">Вставьте несколько блоков подряд. Система обработает каждый блок отдельно и сообщит, если формат одной из жалоб неверный.</p></div></div>
             <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/50 p-3 font-mono text-xs leading-5 text-slate-500">Блок 1 · 8 строк<br />пустая строка<br />Блок 2 · 8 строк</div>
           </div>

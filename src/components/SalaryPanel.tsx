@@ -109,6 +109,7 @@ export default function SalaryPanel() {
   return (
     <div className="fade-in">
       <PageHeader
+        icon={Wallet}
         eyebrow="Расчёт выплат"
         title="Зарплата"
         description="Начисления по закрытым жалобам и недельным бонусам"

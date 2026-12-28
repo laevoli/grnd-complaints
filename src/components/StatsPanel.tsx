@@ -95,6 +95,7 @@ export default function StatsPanel() {
   return (
     <div className="fade-in">
       <PageHeader
+        icon={Activity}
         eyebrow="Обзор команды"
         title="Статистика"
         description="Рейтинг команды и все обработанные жалобы; обработчики без карточки показаны отдельно"
@@ -138,7 +139,7 @@ export default function StatsPanel() {
                   const placeTone = index === 0 ? "amber" : index === 1 ? "blue" : "violet";
                   const PlaceIcon = index === 0 ? Crown : Medal;
                   return (
-                    <div key={admin.id} className={`relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950/50 p-4 ${index === 0 ? "md:-translate-y-1" : ""}`}>
+                    <div key={admin.id} className={`glass-surface relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950/50 p-4 ${index === 0 ? "md:-translate-y-1" : ""}`}>
                       <div className="flex items-center justify-between">
                         <Badge tone={placeTone}><PlaceIcon size={12} /> {index + 1} место</Badge>
                         <span className="text-xs text-slate-500">ур. {admin.level}</span>

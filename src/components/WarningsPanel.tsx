@@ -108,15 +108,16 @@ export default function WarningsPanel({ adminMode = false }: { adminMode?: boole
   return (
     <div className="fade-in">
       <PageHeader
+        icon={adminMode ? ShieldAlert : AlertTriangle}
         eyebrow={adminMode ? "Контроль качества" : "Дисциплинарный журнал"}
         title={title}
         description={adminMode ? "История замечаний по работе администраторов" : "Учёт предупреждений, выданных игрокам"}
         actions={<button onClick={() => setFormOpen((value) => !value)} className={buttonPrimaryClassName}><Plus size={16} />{formOpen ? "Скрыть форму" : "Добавить предупреждение"}</button>}
       />
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-amber-500/10 p-2.5 text-amber-200"><AlertTriangle size={18} /></span><div><p className="text-xs text-slate-400">Всего записей</p><p className="text-xl font-bold text-white">{items.length}</p></div></div></div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-rose-500/10 p-2.5 text-rose-200"><ShieldAlert size={18} /></span><div><p className="text-xs text-slate-400">Связано с жалобой</p><p className="text-xl font-bold text-white">{items.filter((item) => Boolean(item.complaintNumber)).length}</p></div></div></div>
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-sky-500/10 p-2.5 text-sky-200"><UserRound size={18} /></span><div><p className="text-xs text-slate-400">Участников</p><p className="text-xl font-bold text-white">{new Set(items.map((item) => item.playerName)).size}</p></div></div></div>
+        <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-amber-500/10 p-2.5 text-amber-200"><AlertTriangle size={18} /></span><div><p className="text-xs text-slate-400">Всего записей</p><p className="text-xl font-bold text-white">{items.length}</p></div></div></div>
+        <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-rose-500/10 p-2.5 text-rose-200"><ShieldAlert size={18} /></span><div><p className="text-xs text-slate-400">Связано с жалобой</p><p className="text-xl font-bold text-white">{items.filter((item) => Boolean(item.complaintNumber)).length}</p></div></div></div>
+        <div className="glass-surface rounded-2xl border border-slate-800 bg-slate-900/65 p-4"><div className="flex items-center gap-3"><span className="rounded-xl bg-sky-500/10 p-2.5 text-sky-200"><UserRound size={18} /></span><div><p className="text-xs text-slate-400">Участников</p><p className="text-xl font-bold text-white">{new Set(items.map((item) => item.playerName)).size}</p></div></div></div>
       </div>
       {error && <ErrorNotice message={error} />}
       {formOpen && (
@@ -134,7 +135,7 @@ export default function WarningsPanel({ adminMode = false }: { adminMode?: boole
         {loading ? <LoadingState /> : filtered.length === 0 ? <EmptyState title="Записей пока нет" description="Здесь будут отображаться добавленные предупреждения." icon={FileWarning} /> : (
           <div className="space-y-3">
             {filtered.map((item) => (
-              <article key={item.id} className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-950/35 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <article key={item.id} className="glass-surface flex flex-col gap-3 rounded-xl border border-slate-800 bg-slate-950/35 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-start gap-3"><div className="mt-0.5 rounded-xl bg-amber-500/10 p-2.5 text-amber-200"><AlertTriangle size={17} /></div><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-white">{item.playerName}</h3>{item.complaintNumber && <Badge tone="violet">ЖБ #{item.complaintNumber}</Badge>}</div><p className="mt-1 text-sm text-slate-400">{item.reason}</p><p className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-600"><CalendarDays size={12} />{formatDateTime(item.createdAt)}<span className="mx-1">·</span>выдал {item.issuedBy}</p></div></div>
                 <button title="Удалить запись" onClick={() => void removeWarning(item.id)} className="self-end rounded-lg p-2 text-slate-600 hover:bg-rose-950/50 hover:text-rose-300 sm:self-center"><Trash2 size={15} /></button>
               </article>

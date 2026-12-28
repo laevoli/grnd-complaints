@@ -5,6 +5,10 @@ export function middleware(req: NextRequest) {
   const token = req.cookies.get("auth_token")?.value;
   const { pathname } = req.nextUrl;
   const csvFixtureMode = process.env.NODE_ENV === "development" && Boolean(process.env.ADMINTRACK_CSV_FIXTURE_PATH);
+  const isPublicStaticAsset =
+    !pathname.startsWith("/api/") && /\.(?:avif|css|gif|ico|jpe?g|js|map|png|svg|webp|woff2?|ttf|otf)$/i.test(pathname);
+
+  if (isPublicStaticAsset) return NextResponse.next();
 
   if (csvFixtureMode) {
     const fixtureReadPaths = new Set([

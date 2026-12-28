@@ -90,7 +90,7 @@ export default function ComplaintsPanel() {
 
   return (
     <div className="fade-in">
-      <PageHeader eyebrow="Журнал обращений" title="Список жалоб" description="Все импортированные жалобы и история обработки" actions={<Badge tone="violet"><FileText size={12} />{items.length} записей</Badge>} />
+      <PageHeader icon={FileText} eyebrow="Журнал обращений" title="Список жалоб" description="Все импортированные жалобы и история обработки" actions={<Badge tone="violet"><FileText size={12} />{items.length} записей</Badge>} />
       {error && <ErrorNotice message={error} />}
       <SectionCard
         title="Журнал жалоб"

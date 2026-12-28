@@ -79,14 +79,17 @@ export default function SyncAdminsPanel() {
   };
   return (
     <div className="space-y-6 fade-in">
-      <div>
-        <h2 className="text-xl font-bold text-white">Синхронизация администраторов</h2>
-        <p className="text-sm text-gray-400 mt-0.5">
-          Вставьте список с никами и уровнями — сайт сам обновит состав
-        </p>
+      <div className="flex items-start gap-3">
+        <span className="page-heading-icon" aria-hidden="true"><Layers size={21} /></span>
+        <div>
+          <h2 className="text-xl font-bold text-white">Синхронизация администраторов</h2>
+          <p className="text-sm text-slate-300/75 mt-0.5">
+            Вставьте список с никами и уровнями — сайт сам обновит состав
+          </p>
+        </div>
       </div>
       {/* Info block */}
-      <div className="bg-blue-950/40 border border-blue-800/40 rounded-xl p-4">
+      <div className="glass-surface bg-blue-950/40 border border-blue-800/40 rounded-xl p-4">
         <div className="flex items-start gap-3">
           <Info size={18} className="text-blue-400 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-blue-200 space-y-1.5">
@@ -170,7 +173,7 @@ export default function SyncAdminsPanel() {
         {/* Live preview */}
         <div>
           <p className="text-sm text-gray-400 mb-2">Предпросмотр</p>
-          <div className="bg-gray-900 border border-gray-700 rounded-xl overflow-hidden" style={{ minHeight: "14rem" }}>
+          <div className="glass-surface bg-gray-900 border border-gray-700 rounded-xl overflow-hidden" style={{ minHeight: "14rem" }}>
             {preview.length === 0 ? (
               <div className="flex items-center justify-center h-full py-16 text-gray-600 text-sm">
                 Введите список слева

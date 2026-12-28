@@ -17,6 +17,16 @@ if (Test-Path $testRoot) {
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 New-Item -ItemType Directory -Path $seed | Out-Null
 
+function Write-Utf8Lf {
+  param(
+    [Parameter(Mandatory = $true)][string]$Path,
+    [Parameter(Mandatory = $true)][string]$Text
+  )
+
+  $normalized = $Text -replace "`r?`n", "`n"
+  [System.IO.File]::WriteAllText($Path, $normalized, [System.Text.UTF8Encoding]::new($false))
+}
+
 function Invoke-Git {
   param(
     [Parameter(Mandatory = $true)][string]$Path,
@@ -60,34 +70,57 @@ function Assert-Contains {
   }
 }
 
+function Set-PackageVersion {
+  param(
+    [Parameter(Mandatory = $true)][string]$ProjectPath,
+    [Parameter(Mandatory = $true)][string]$Version
+  )
+
+  $path = Join-Path $ProjectPath "package.json"
+  $package = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+  $package.version = $Version
+  Write-Utf8Lf $path ($package | ConvertTo-Json -Depth 20)
+}
+
+function Refresh-Lockfile {
+  param([Parameter(Mandatory = $true)][string]$ProjectPath)
+
+  Push-Location -LiteralPath $ProjectPath
+  try {
+    & npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw "Could not refresh a temporary npm lockfile at $ProjectPath." }
+  }
+  finally {
+    Pop-Location
+  }
+}
+
 function New-ProjectClone {
   param([Parameter(Mandatory = $true)][string]$Path)
 
-  & git clone --single-branch --branch main $origin $Path 2>&1 | Write-Host
+  & git -c core.autocrlf=false clone --single-branch --branch main $origin $Path 2>&1 | Write-Host
   if ($LASTEXITCODE -ne 0) { throw "Could not create a temporary main-branch project clone at $Path." }
+  Invoke-Git $Path @("config", "core.autocrlf", "false") | Out-Null
+  # This mirrors the downloaded updater users put into their original folder.
+  Copy-Item -LiteralPath (Join-Path $repoRoot "update.bat") -Destination (Join-Path $Path "update.bat")
 }
 
-# A local bare remote keeps this test isolated from real projects and PostgreSQL.
+# A local bare remote keeps the test isolated from real projects and PostgreSQL.
 & git init --bare --initial-branch=main $origin 2>&1 | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Could not initialize the temporary origin repository." }
 Invoke-Git $seed @("init", "--initial-branch=main") | Out-Null
 Invoke-Git $seed @("config", "user.name", "Windows updater test") | Out-Null
 Invoke-Git $seed @("config", "user.email", "updater-test@example.invalid") | Out-Null
+Invoke-Git $seed @("config", "core.autocrlf", "false") | Out-Null
 Invoke-Git $seed @("remote", "add", "origin", $origin) | Out-Null
 
-@'
-node_modules/
-'@ | Set-Content -LiteralPath (Join-Path $seed ".gitignore") -Encoding utf8
+Write-Utf8Lf (Join-Path $seed ".gitignore") "node_modules/`n"
 $fixtureDependency = Join-Path $seed "fixtures\updater-test-dep"
 New-Item -ItemType Directory -Path $fixtureDependency -Force | Out-Null
-@'
-{"name":"updater-test-dep","version":"1.0.0","main":"index.js"}
-'@ | Set-Content -LiteralPath (Join-Path $fixtureDependency "package.json") -Encoding utf8
-@'
-module.exports = true;
-'@ | Set-Content -LiteralPath (Join-Path $fixtureDependency "index.js") -Encoding utf8
+Write-Utf8Lf (Join-Path $fixtureDependency "package.json") '{"name":"updater-test-dep","version":"1.0.0","main":"index.js"}'
+Write-Utf8Lf (Join-Path $fixtureDependency "index.js") "module.exports = true;`n"
 
-@'
+$initialPackage = @'
 {
   "name": "admintrack-updater-smoke-test",
   "version": "1.0.0",
@@ -101,8 +134,9 @@ module.exports = true;
     "updater-test-dep": "file:./fixtures/updater-test-dep"
   }
 }
-'@ | Set-Content -LiteralPath (Join-Path $seed "package.json") -Encoding utf8
-@'
+'@
+Write-Utf8Lf (Join-Path $seed "package.json") $initialPackage
+Write-Utf8Lf (Join-Path $seed "smoke.js") @'
 const check = process.argv[2] || "command";
 require("updater-test-dep");
 if (check === "dev" && process.env.ADMINTRACK_READ_ONLY !== "true") {
@@ -110,39 +144,43 @@ if (check === "dev" && process.env.ADMINTRACK_READ_ONLY !== "true") {
   process.exit(1);
 }
 console.log(`${check} passed`);
-'@ | Set-Content -LiteralPath (Join-Path $seed "smoke.js") -Encoding utf8
-Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v1" -Encoding utf8
-Copy-Item -LiteralPath (Join-Path $repoRoot "update.bat") -Destination (Join-Path $seed "update.bat")
-
-Push-Location -LiteralPath $seed
-try {
-  & npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-  if ($LASTEXITCODE -ne 0) { throw "Could not create the temporary npm lockfile." }
-}
-finally {
-  Pop-Location
-}
-
-Invoke-Git $seed @("add", ".gitignore", "package.json", "package-lock.json", "app-version.txt", "update.bat", "smoke.js", "fixtures") | Out-Null
+'@
+Write-Utf8Lf (Join-Path $seed "app-version.txt") "v1`n"
+Refresh-Lockfile $seed
+Invoke-Git $seed @("add", ".gitignore", "package.json", "package-lock.json", "app-version.txt", "smoke.js", "fixtures") | Out-Null
 Invoke-Git $seed @("commit", "-m", "Create updater smoke-test base") | Out-Null
 $baseCommit = (Invoke-Git $seed @("rev-parse", "HEAD") | Select-Object -Last 1).ToString().Trim()
 Invoke-Git $seed @("push", "-u", "origin", "main") | Out-Null
 
+# The update branch introduces the updater file and a newer package manifest/lock.
 Invoke-Git $seed @("switch", "-c", $updateBranch) | Out-Null
-Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v2" -Encoding utf8
-Invoke-Git $seed @("add", "app-version.txt") | Out-Null
+Copy-Item -LiteralPath (Join-Path $repoRoot "update.bat") -Destination (Join-Path $seed "update.bat")
+Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v2" -NoNewline
+Set-PackageVersion $seed "2.0.0"
+Refresh-Lockfile $seed
+Invoke-Git $seed @("add", "update.bat", "app-version.txt", "package.json", "package-lock.json") | Out-Null
 Invoke-Git $seed @("commit", "-m", "Publish the first in-place update") | Out-Null
 Invoke-Git $seed @("push", "-u", "origin", $updateBranch) | Out-Null
 
 $previousPauseSetting = $env:ADMINTRACK_UPDATER_NO_PAUSE
 $previousInstallerBranch = $env:ADMINTRACK_INSTALLER_BRANCH
+$previousBackupSetting = $env:ADMINTRACK_UPDATER_CONFIRM_PACKAGE_BACKUP
 $env:ADMINTRACK_UPDATER_NO_PAUSE = "1"
 $env:ADMINTRACK_INSTALLER_BRANCH = $updateBranch
+$env:ADMINTRACK_UPDATER_CONFIRM_PACKAGE_BACKUP = "1"
 try {
-  # Starting on main must update this same folder and preserve non-conflicting local data.
+  # Starting on main: local package edits are backed up, CRLF-only noise normalized,
+  # and the downloaded untracked updater is matched/staged before in-place branch switch.
   New-ProjectClone $project
-  Set-Content -LiteralPath (Join-Path $project "local-data.csv") -Value "keep-this" -Encoding utf8
-  Write-Host "Testing an in-place switch from main, dependency install, checks, and read-only launch..."
+  Set-Content -LiteralPath (Join-Path $project "local-data.csv") -Value "keep-this" -NoNewline
+  Set-PackageVersion $project "1.0.1"
+  Refresh-Lockfile $project
+  $smokePath = Join-Path $project "smoke.js"
+  $smokeContents = Get-Content -LiteralPath $smokePath -Raw
+  $crlfContents = [System.Text.RegularExpressions.Regex]::Replace($smokeContents, "`r?`n", "`r`n")
+  [System.IO.File]::WriteAllText($smokePath, $crlfContents, [System.Text.UTF8Encoding]::new($false))
+
+  Write-Host "Testing in-place update with package backup, CRLF-only edits, untracked updater, and local data..."
   $firstUpdate = Invoke-Updater $project
   if ($firstUpdate.ExitCode -ne 0) {
     throw "The in-place update failed with exit code $($firstUpdate.ExitCode):`n$($firstUpdate.Output)"
@@ -155,29 +193,30 @@ try {
   if ((Get-Content -LiteralPath (Join-Path $project "local-data.csv") -Raw).Trim() -ne "keep-this") {
     throw "The updater changed non-conflicting local data."
   }
-  if (Test-Path (Join-Path $testRoot "grnd-complaints-latest")) {
-    throw "The updater created a separate grnd-complaints-latest folder."
+  if ((Get-Content -LiteralPath (Join-Path $project "package.json") -Raw | ConvertFrom-Json).version -ne "2.0.0") {
+    throw "The updater did not use the update branch's package manifest."
+  }
+  $backup = Get-ChildItem -LiteralPath $project -Directory -Filter ".admintrack-update-backup-*" | Select-Object -First 1
+  if (-not $backup) { throw "The updater did not create a local package backup." }
+  if ((Get-Content -LiteralPath (Join-Path $backup.FullName "package.json") -Raw | ConvertFrom-Json).version -ne "1.0.1") {
+    throw "The package backup does not contain the original local manifest."
   }
   if (-not (Test-Path (Join-Path $project "node_modules\updater-test-dep\package.json"))) {
     throw "The updater did not install dependencies in the existing project folder."
   }
-  Assert-Contains $firstUpdate.Output "typecheck passed" "In-place branch switch"
-  Assert-Contains $firstUpdate.Output "lint passed" "In-place branch switch"
-  Assert-Contains $firstUpdate.Output "dev passed" "In-place branch switch"
+  $trackedUpdater = Invoke-Git $project @("ls-files", "--error-unmatch", "update.bat")
+  if (-not $trackedUpdater) { throw "The downloaded updater was not safely adopted by Git." }
+  Assert-Contains $firstUpdate.Output "typecheck passed" "In-place update"
+  Assert-Contains $firstUpdate.Output "lint passed" "In-place update"
+  Assert-Contains $firstUpdate.Output "dev passed" "In-place update"
+  if (Test-Path (Join-Path $testRoot "grnd-complaints-latest")) {
+    throw "The updater created a separate grnd-complaints-latest folder."
+  }
 
-  # Publish a dependency-file update and ensure the already-installed project runs npm ci again.
-  Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v3" -Encoding utf8
-  $package = Get-Content -LiteralPath (Join-Path $seed "package.json") -Raw | ConvertFrom-Json
-  $package.version = "1.0.1"
-  $package | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $seed "package.json") -Encoding utf8
-  Push-Location -LiteralPath $seed
-  try {
-    & npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-    if ($LASTEXITCODE -ne 0) { throw "Could not update the temporary npm lockfile." }
-  }
-  finally {
-    Pop-Location
-  }
+  # Publish another release and ensure the same working copy fast-forwards again.
+  Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v3" -NoNewline
+  Set-PackageVersion $seed "2.0.1"
+  Refresh-Lockfile $seed
   Invoke-Git $seed @("add", "app-version.txt", "package.json", "package-lock.json") | Out-Null
   Invoke-Git $seed @("commit", "-m", "Publish the second in-place update") | Out-Null
   Invoke-Git $seed @("push", "origin", $updateBranch) | Out-Null
@@ -193,39 +232,41 @@ try {
   Assert-Contains $secondUpdate.Output "Installing locked npm dependencies in this project folder" "Dependency update"
   Assert-Contains $secondUpdate.Output "dev passed" "Subsequent update"
 
-  Write-Host "Testing that tracked local edits stop before branch switch..."
+  Write-Host "Testing that real tracked code edits stop before branch switch..."
   New-ProjectClone $dirtyProject
-  Set-Content -LiteralPath (Join-Path $dirtyProject "app-version.txt") -Value "local-edit" -Encoding utf8
+  Set-Content -LiteralPath (Join-Path $dirtyProject "app-version.txt") -Value "local-edit" -NoNewline
   $dirty = Invoke-Updater $dirtyProject
   if ($dirty.ExitCode -ne 1) { throw "The updater did not reject a tracked local edit (exit $($dirty.ExitCode))." }
-  Assert-Contains $dirty.Output "tracked local changes" "Dirty-tree guard"
+  Assert-Contains $dirty.Output "Tracked code changes beyond package.json/package-lock.json were found" "Dirty-tree guard"
   if ((Get-Content -LiteralPath (Join-Path $dirtyProject "app-version.txt") -Raw).Trim() -ne "local-edit") {
     throw "The dirty-tree guard changed a local file."
   }
   $dirtyBranch = (Invoke-Git $dirtyProject @("branch", "--show-current") | Select-Object -Last 1).ToString().Trim()
   if ($dirtyBranch -ne "main") { throw "The updater switched branches despite tracked local changes." }
 
-  Write-Host "Testing that an untracked-file collision stops before branch switch..."
+  Write-Host "Testing that an untracked data-file collision stops and unstages only the updater..."
   New-ProjectClone $conflictProject
-  Set-Content -LiteralPath (Join-Path $conflictProject "reserved-local.txt") -Value "keep-me" -Encoding utf8
-  Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v4" -Encoding utf8
-  Set-Content -LiteralPath (Join-Path $seed "reserved-local.txt") -Value "remote-file" -Encoding utf8
-  Invoke-Git $seed @("add", "app-version.txt", "reserved-local.txt") | Out-Null
+  Set-Content -LiteralPath (Join-Path $conflictProject "z-local.csv") -Value "keep-me" -NoNewline
+  Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v4" -NoNewline
+  Set-Content -LiteralPath (Join-Path $seed "z-local.csv") -Value "remote-file" -NoNewline
+  Invoke-Git $seed @("add", "app-version.txt", "z-local.csv") | Out-Null
   Invoke-Git $seed @("commit", "-m", "Publish a path that conflicts with local data") | Out-Null
   Invoke-Git $seed @("push", "origin", $updateBranch) | Out-Null
 
   $conflict = Invoke-Updater $conflictProject
   if ($conflict.ExitCode -ne 1) { throw "The updater did not reject an untracked-file conflict (exit $($conflict.ExitCode))." }
   Assert-Contains $conflict.Output "A local file would be overwritten" "Untracked-file guard"
-  if ((Get-Content -LiteralPath (Join-Path $conflictProject "reserved-local.txt") -Raw).Trim() -ne "keep-me") {
+  if ((Get-Content -LiteralPath (Join-Path $conflictProject "z-local.csv") -Raw).Trim() -ne "keep-me") {
     throw "The untracked-file guard changed the local file."
   }
   $conflictBranch = (Invoke-Git $conflictProject @("branch", "--show-current") | Select-Object -Last 1).ToString().Trim()
   if ($conflictBranch -ne "main") { throw "The updater switched branches despite an untracked-file conflict." }
+  $updaterStaged = & git -C $conflictProject diff --cached --quiet -- update.bat
+  if ($LASTEXITCODE -ne 0) { throw "The failed update left the updater staged." }
 
   Write-Host "Testing that an unrelated local commit is not discarded..."
   New-ProjectClone $divergedProject
-  Set-Content -LiteralPath (Join-Path $divergedProject "local-commit.txt") -Value "keep-commit" -Encoding utf8
+  Set-Content -LiteralPath (Join-Path $divergedProject "local-commit.txt") -Value "keep-commit" -NoNewline
   Invoke-Git $divergedProject @("add", "local-commit.txt") | Out-Null
   Invoke-Git $divergedProject @("-c", "user.name=Updater test", "-c", "user.email=updater-test@example.invalid", "commit", "-m", "Keep this local commit") | Out-Null
   $localHead = (Invoke-Git $divergedProject @("rev-parse", "HEAD") | Select-Object -Last 1).ToString().Trim()
@@ -238,6 +279,7 @@ try {
 finally {
   if ($null -eq $previousPauseSetting) { Remove-Item Env:ADMINTRACK_UPDATER_NO_PAUSE -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_UPDATER_NO_PAUSE = $previousPauseSetting }
   if ($null -eq $previousInstallerBranch) { Remove-Item Env:ADMINTRACK_INSTALLER_BRANCH -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_INSTALLER_BRANCH = $previousInstallerBranch }
+  if ($null -eq $previousBackupSetting) { Remove-Item Env:ADMINTRACK_UPDATER_CONFIRM_PACKAGE_BACKUP -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_UPDATER_CONFIRM_PACKAGE_BACKUP = $previousBackupSetting }
 }
 
 Write-Host "All Windows in-place updater smoke tests passed. No real project, environment file, CSV, or PostgreSQL was used."

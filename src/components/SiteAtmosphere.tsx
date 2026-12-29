@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
+import FluxLines from "@/components/FluxLines";
+
+const SITE_FLUX_COLORS = ["#9e91b5", "#91ab9e", "#8da7b8", "#c2a88f"];
 
 export default function SiteAtmosphere() {
   useEffect(() => {
@@ -56,6 +59,31 @@ export default function SiteAtmosphere() {
   return (
     <div className="site-atmosphere" aria-hidden="true">
       <div className="site-atmosphere__art" />
+      <FluxLines
+        className="site-atmosphere__flux"
+        aria-hidden="true"
+        colors={SITE_FLUX_COLORS}
+        speed={0.16}
+        scale={1.9}
+        turbulence={0.62}
+        fluidity={0.16}
+        rimWidth={0.12}
+        sharpness={2.8}
+        shimmer={1.25}
+        glow={0.95}
+        lineWidth={0.6}
+        flowDirection="down"
+        opacity={0.38}
+        mouseInteraction
+        mouseStrength={0.62}
+        mouseRadius={0.28}
+        mouseDampening={0.2}
+        clickSwirl
+        intro
+        lightMode
+        transparent
+        dpr={0.78}
+      />
       <div className="site-atmosphere__aurora" />
       <div className="site-atmosphere__spotlight" />
       <div className="site-atmosphere__grid" />

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import SiteAtmosphere from "@/components/SiteAtmosphere";
 import UiSoundEffects from "@/components/UiSoundEffects";
 import "./globals.css";
+import "@/components/FluxLines.css";
 
 export const metadata: Metadata = {
   title: "AdminTrack — Система учёта жалоб",

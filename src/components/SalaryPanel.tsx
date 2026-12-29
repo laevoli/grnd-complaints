@@ -169,7 +169,7 @@ export default function SalaryPanel() {
         icon={Wallet}
         eyebrow="Расчёт выплат"
         title="Зарплата"
-        description="Начисления по закрытым жалобам и недельным бонусам"
+        description="Начисления для администраторов 3-го и 4-го уровней по жалобам и недельным бонусам"
         actions={<div className="flex items-center gap-2">
           <button title="Предыдущая неделя" className={buttonSecondaryClassName + " !px-2.5"} onClick={() => moveWeek(-1)}><ChevronLeft size={16} /></button>
           <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2.5 text-xs font-medium text-slate-200"><CalendarDays size={14} className="text-violet-300" /><span>{weekLabel}</span></div>

@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { complaints, bonuses } from "@/db/schema";
+import { admins, complaints, bonuses } from "@/db/schema";
 import { eq, and, gte, lte, sql } from "drizzle-orm";
 import { getCsvFixture } from "@/lib/csv-fixture";
 import { OPERATOR_ROLES, requireRoles } from "@/lib/api-auth";
 import { parseIsoDate } from "@/lib/http-security";
+import { isCompensatedAdminLevel } from "@/lib/admin-level-rules";
 
 function localDateKey(date: Date) {
   const year = date.getFullYear();
@@ -36,10 +37,15 @@ export async function GET(req: Request) {
     const { monday, sunday, weekKey } = getWeekRange(weekParam);
     const fixture = await getCsvFixture();
     if (fixture) {
+      const compensatedAdmins = new Set(
+        fixture.admins
+          .filter((admin) => isCompensatedAdminLevel(admin.level))
+          .map((admin) => admin.username),
+      );
       const counts = new Map<string, number>();
       for (const item of fixture.complaints) {
         const closedAt = new Date(item.closedAt);
-        if (closedAt >= monday && closedAt <= sunday) {
+        if (compensatedAdmins.has(item.processedBy) && closedAt >= monday && closedAt <= sunday) {
           counts.set(item.processedBy, (counts.get(item.processedBy) ?? 0) + 1);
         }
       }
@@ -86,15 +92,24 @@ export async function GET(req: Request) {
       .from(bonuses)
       .where(eq(bonuses.weekStart, weekKey));
 
+    const adminLevels = await db.select({ username: admins.username, level: admins.level }).from(admins);
+    const compensatedAdminNames = new Set(
+      adminLevels
+        .filter((admin) => isCompensatedAdminLevel(admin.level))
+        .map((admin) => admin.username),
+    );
+    const payableComplaints = weekComplaints.filter((item) => compensatedAdminNames.has(item.admin));
+    const payableBonuses = weekBonuses.filter((bonus) => compensatedAdminNames.has(bonus.adminName));
+
     const RATE = 5;
 
-    const complaintCounts = new Map(weekComplaints.map((item) => [item.admin, Number(item.count)]));
+    const complaintCounts = new Map(payableComplaints.map((item) => [item.admin, Number(item.count)]));
     const adminNames = new Set([
-      ...weekComplaints.map((item) => item.admin),
-      ...weekBonuses.map((bonus) => bonus.adminName),
+      ...payableComplaints.map((item) => item.admin),
+      ...payableBonuses.map((bonus) => bonus.adminName),
     ]);
     const salaryData = [...adminNames].map((admin) => {
-      const adminBonuses = weekBonuses.filter((bonus) => bonus.adminName === admin);
+      const adminBonuses = payableBonuses.filter((bonus) => bonus.adminName === admin);
       const bonusTotal = adminBonuses.reduce((sum, bonus) => sum + bonus.amount, 0);
       const complaintCount = complaintCounts.get(admin) ?? 0;
       const base = complaintCount * RATE;

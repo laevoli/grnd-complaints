@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Copy, Crown, Medal, ShieldAlert, Star, Users } from "lucide-react";
+import { isCompensatedAdminLevel } from "@/lib/admin-level-rules";
 import {
   Badge,
   EmptyState,
@@ -102,7 +103,7 @@ export default function StatsPanel() {
   const maxCount = Math.max(1, ...ranked.map((admin) => getCount(admin, period)));
   const activeAdmins = admins.filter((admin) => !admin.onVacation).length;
   const topThree = ranked.slice(0, 3);
-  const quotaAdmins = useMemo(() => admins.filter((admin) => admin.level !== 5 && admin.level !== 6), [admins]);
+  const quotaAdmins = useMemo(() => admins.filter((admin) => isCompensatedAdminLevel(admin.level)), [admins]);
   const debtors = useMemo(
     () => quotaAdmins.filter((admin) => admin.stats.week < WEEKLY_NORM).sort((a, b) => a.stats.week - b.stats.week),
     [quotaAdmins],
@@ -175,7 +176,7 @@ export default function StatsPanel() {
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-rose-800/70 bg-rose-500/10 text-rose-300"><ShieldAlert size={20} /></span>
                 <div>
                   <h2 className="font-semibold text-white">Недельная норма ({WEEKLY_NORM} ЖБ)</h2>
-                  <p className="mt-1 text-xs text-slate-400">Администраторы 5-го и 6-го уровней в норму не включаются. Выполнили: {passedNormCount} из {quotaAdmins.length}.</p>
+                  <p className="mt-1 text-xs text-slate-400">В норму включены только администраторы 3-го и 4-го уровней. Выполнили: {passedNormCount} из {quotaAdmins.length}.</p>
                 </div>
               </div>
               <button

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { bonuses } from "@/db/schema";
+import { admins, bonuses } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 import { OWNER_ROLES, requireRoles } from "@/lib/api-auth";
+import { isCompensatedAdminLevel } from "@/lib/admin-level-rules";
 import { boundedText, parseIsoDate, parsePositiveInteger, readJsonObject } from "@/lib/http-security";
 
 const BONUS_TYPES = ["norm_first", "most_active"] as const;
@@ -26,6 +27,15 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const [targetAdmin] = await db
+      .select({ level: admins.level })
+      .from(admins)
+      .where(eq(admins.username, adminName))
+      .limit(1);
+    if (!targetAdmin || !isCompensatedAdminLevel(targetAdmin.level)) {
+      return NextResponse.json({ error: "Бонус можно назначить только администратору 3-го или 4-го уровня" }, { status: 400 });
+    }
+
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(170115, hashtext(${`${weekStart}:${type}`}))`);
       await tx.delete(bonuses).where(and(eq(bonuses.type, type), eq(bonuses.weekStart, weekStart)));

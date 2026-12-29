@@ -134,6 +134,11 @@ if defined DEPENDENCIES_CHANGED (
 )
 
 echo.
+echo Generating current Next.js route types...
+call npm run typegen
+if errorlevel 1 goto checks_failed
+
+echo.
 echo Checking TypeScript...
 call npm run typecheck
 if errorlevel 1 goto checks_failed

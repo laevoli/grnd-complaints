@@ -12,6 +12,7 @@
     "deploy:cloudflare": "npm run build:cloudflare && wrangler deploy",
     "start": "next start --hostname 127.0.0.1",
     "lint": "eslint .",
+    "typegen": "next typegen",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },

@@ -124,6 +124,7 @@ $initialPackage = @'
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "typegen": "node smoke.js typegen",
     "typecheck": "node smoke.js typecheck",
     "lint": "node smoke.js lint",
     "test": "node smoke.js test",
@@ -227,6 +228,7 @@ try {
   }
   $trackedUpdater = Invoke-Git $project @("ls-files", "--error-unmatch", "update.bat")
   if (-not $trackedUpdater) { throw "The downloaded updater was not safely adopted by Git." }
+  Assert-Contains $firstUpdate.Output "typegen passed" "In-place update"
   Assert-Contains $firstUpdate.Output "typecheck passed" "In-place update"
   Assert-Contains $firstUpdate.Output "lint passed" "In-place update"
   Assert-Contains $firstUpdate.Output "test passed" "In-place update"
@@ -252,6 +254,7 @@ try {
     throw "The updater did not apply the subsequent update in place."
   }
   Assert-Contains $secondUpdate.Output "Installing locked npm dependencies in this project folder" "Dependency update"
+  Assert-Contains $secondUpdate.Output "typegen passed" "Subsequent update"
   Assert-Contains $secondUpdate.Output "test passed" "Subsequent update"
   Assert-Contains $secondUpdate.Output "dev passed" "Subsequent update"
 

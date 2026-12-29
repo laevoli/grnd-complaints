@@ -158,11 +158,12 @@ Invoke-Git $seed @("push", "-u", "origin", "main") | Out-Null
 
 # The update branch introduces the updater file and a newer package manifest/lock.
 Invoke-Git $seed @("switch", "-c", $updateBranch) | Out-Null
+Copy-Item -LiteralPath (Join-Path $repoRoot ".gitattributes") -Destination (Join-Path $seed ".gitattributes")
 Copy-Item -LiteralPath (Join-Path $repoRoot "update.bat") -Destination (Join-Path $seed "update.bat")
 Set-Content -LiteralPath (Join-Path $seed "app-version.txt") -Value "v2" -NoNewline
 Set-PackageVersion $seed "2.0.0"
 Refresh-Lockfile $seed
-Invoke-Git $seed @("add", "update.bat", "app-version.txt", "package.json", "package-lock.json") | Out-Null
+Invoke-Git $seed @("add", ".gitattributes", "update.bat", "app-version.txt", "package.json", "package-lock.json") | Out-Null
 Invoke-Git $seed @("commit", "-m", "Publish the first in-place update") | Out-Null
 Invoke-Git $seed @("push", "-u", "origin", $updateBranch) | Out-Null
 

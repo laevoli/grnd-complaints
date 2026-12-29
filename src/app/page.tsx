@@ -11,12 +11,13 @@ import ComplaintsPanel from "@/components/ComplaintsPanel";
 import AdminWarningsPanel from "@/components/AdminWarningsPanel";
 import UsersPanel from "@/components/UsersPanel";
 import SalaryPanel from "@/components/SalaryPanel";
+import WeeklyReportPanel from "@/components/WeeklyReportPanel";
 import SyncAdminsPanel from "@/components/SyncAdminsPanel";
 import { AppAccessProvider, canManageAccess, canWriteAccess, type AppAccess, type AppRole } from "@/components/AppAccessContext";
-import { Activity, BarChart3, DollarSign, FileText, LogOut, RefreshCw, Upload, UserCheck, UserCog, Users } from "lucide-react";
+import { Activity, BarChart3, ClipboardList, DollarSign, FileText, LogOut, RefreshCw, Upload, UserCheck, UserCog, Users } from "lucide-react";
 import { ErrorNotice, LoadingState } from "@/components/ui";
 
-type Tab = "stats" | "admins" | "sync" | "bulk" | "complaints" | "admin-warnings" | "salary" | "users";
+type Tab = "stats" | "admins" | "sync" | "bulk" | "complaints" | "admin-warnings" | "salary" | "weekly-report" | "users";
 type AuthResponse = {
   user: { id: number; username: string; role: AppRole } | null;
   previewMode?: boolean;
@@ -94,6 +95,7 @@ export default function HomePage() {
       { key: "complaints", label: "Список ЖБ", icon: <FileText size={18} /> },
       { key: "admin-warnings", label: "Предупреждения админов", icon: <UserCheck size={18} /> },
       { key: "salary", label: "Зарплата", icon: <DollarSign size={18} />, operatorOnly: true },
+      { key: "weekly-report", label: "Текстовый отчёт", icon: <ClipboardList size={18} />, operatorOnly: true },
       { key: "users", label: "Пользователи", icon: <UserCog size={18} />, ownerOnly: true },
     ];
     return allTabs.filter((tab) =>
@@ -201,6 +203,7 @@ export default function HomePage() {
           {visibleActiveTab === "complaints" && <ComplaintsPanel />}
           {visibleActiveTab === "admin-warnings" && <AdminWarningsPanel />}
           {visibleActiveTab === "salary" && <SalaryPanel />}
+          {visibleActiveTab === "weekly-report" && (access.role === "owner" || access.role === "admin") && <WeeklyReportPanel />}
           {visibleActiveTab === "users" && canManage && <UsersPanel />}
         </main>
       </div>

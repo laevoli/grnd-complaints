@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { admins, complaints, bonuses } from "@/db/schema";
-import { eq, and, gte, lte, sql } from "drizzle-orm";
+import { eq, and, asc, gte, inArray, lte, sql } from "drizzle-orm";
 import { getCsvFixture } from "@/lib/csv-fixture";
 import { OPERATOR_ROLES, requireRoles } from "@/lib/api-auth";
 import { parseIsoDate } from "@/lib/http-security";
 import { isCompensatedAdminLevel } from "@/lib/admin-level-rules";
+import { findFirstNormCompletion } from "@/lib/weekly-norm";
 
 function localDateKey(date: Date) {
   const year = date.getFullYear();
@@ -35,17 +36,22 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Неделя должна быть датой в формате ГГГГ-ММ-ДД" }, { status: 400 });
     }
     const { monday, sunday, weekKey } = getWeekRange(weekParam);
+    const reportEnd = new Date(Math.min(sunday.getTime(), Date.now()));
     const fixture = await getCsvFixture();
     if (fixture) {
+      const firstNormCompletion = findFirstNormCompletion(fixture.admins, fixture.complaints, monday, reportEnd);
       const compensatedAdmins = new Set(
         fixture.admins
           .filter((admin) => isCompensatedAdminLevel(admin.level))
           .map((admin) => admin.username),
       );
       const counts = new Map<string, number>();
+      const allCounts = new Map<string, number>();
       for (const item of fixture.complaints) {
         const closedAt = new Date(item.closedAt);
-        if (compensatedAdmins.has(item.processedBy) && closedAt >= monday && closedAt <= sunday) {
+        if (closedAt < monday || closedAt > sunday) continue;
+        allCounts.set(item.processedBy, (allCounts.get(item.processedBy) ?? 0) + 1);
+        if (compensatedAdmins.has(item.processedBy)) {
           counts.set(item.processedBy, (counts.get(item.processedBy) ?? 0) + 1);
         }
       }
@@ -64,6 +70,8 @@ export async function GET(req: Request) {
         monday: monday.toISOString(),
         sunday: sunday.toISOString(),
         data,
+        weeklyCounts: [...allCounts.entries()].map(([admin, complaintCount]) => ({ admin, complaints: complaintCount })),
+        firstNormCompletion,
         bonusDataAvailable: false,
       });
     }
@@ -98,6 +106,18 @@ export async function GET(req: Request) {
         .filter((admin) => isCompensatedAdminLevel(admin.level))
         .map((admin) => admin.username),
     );
+    const normComplaints = compensatedAdminNames.size === 0
+      ? []
+      : await db
+        .select({ id: complaints.id, processedBy: complaints.processedBy, closedAt: complaints.closedAt })
+        .from(complaints)
+        .where(and(
+          gte(complaints.closedAt, monday),
+          lte(complaints.closedAt, reportEnd),
+          inArray(complaints.processedBy, [...compensatedAdminNames]),
+        ))
+        .orderBy(asc(complaints.closedAt), asc(complaints.id));
+    const firstNormCompletion = findFirstNormCompletion(adminLevels, normComplaints, monday, reportEnd);
     const payableComplaints = weekComplaints.filter((item) => compensatedAdminNames.has(item.admin));
     const payableBonuses = weekBonuses.filter((bonus) => compensatedAdminNames.has(bonus.adminName));
 
@@ -136,6 +156,8 @@ export async function GET(req: Request) {
       monday: monday.toISOString(),
       sunday: sunday.toISOString(),
       data: salaryData,
+      weeklyCounts: weekComplaints.map((row) => ({ admin: row.admin, complaints: Number(row.count) })),
+      firstNormCompletion,
     });
   } catch {
     return NextResponse.json({ error: "Не удалось загрузить расчёт выплат" }, { status: 500 });

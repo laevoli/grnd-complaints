@@ -10,15 +10,22 @@ function isUniqueViolation(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const orderCreated = req.nextUrl.searchParams.get("order") === "created";
     const fixture = await getCsvFixture();
-    if (fixture) return NextResponse.json(fixture.admins, { headers: { "Cache-Control": "no-store" } });
+    if (fixture) {
+      const data = orderCreated ? [...fixture.admins].sort((a, b) => a.id - b.id) : fixture.admins;
+      return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
+    }
 
     const auth = await requireUser();
     if (!auth.ok) return auth.response;
 
-    const all = await db.select().from(admins).orderBy(admins.level, admins.username);
+    const query = db.select().from(admins);
+    const all = orderCreated
+      ? await query.orderBy(admins.id)
+      : await query.orderBy(admins.level, admins.username);
     return NextResponse.json(all, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Не удалось загрузить список администраторов" }, { status: 503 });

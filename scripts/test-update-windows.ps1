@@ -233,6 +233,7 @@ try {
   }
   $trackedUpdater = Invoke-Git $project @("ls-files", "--error-unmatch", "update.bat")
   if (-not $trackedUpdater) { throw "The downloaded updater was not safely adopted by Git." }
+  Assert-Contains $firstUpdate.Output "temporary copy" "Safe updater runner"
   Assert-Contains $firstUpdate.Output "typegen passed" "In-place update"
   Assert-Contains $firstUpdate.Output "typecheck passed" "In-place update"
   Assert-Contains $firstUpdate.Output "lint passed" "In-place update"

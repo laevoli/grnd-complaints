@@ -1,4 +1,18 @@
 @echo off
+setlocal EnableExtensions DisableDelayedExpansion
+if /i "%~1"=="__ADMINTRACK_SAFE_COPY__" goto safe_copy_entry
+set "ADMINTRACK_UPDATER_ROOT=%~dp0"
+set "SAFE_UPDATER=%TEMP%\admintrack-update-%RANDOM%-%RANDOM%.bat"
+copy /b "%~f0" "%SAFE_UPDATER%" >nul
+if errorlevel 1 (
+  echo ERROR: Could not create a temporary copy of update.bat. Nothing was changed.
+  del /q "%SAFE_UPDATER%" >nul 2>&1
+  exit /b 1
+)
+echo Starting the updater from a temporary copy so Git can safely update this file.
+call "%SAFE_UPDATER%" __ADMINTRACK_SAFE_COPY__ & exit /b
+
+:safe_copy_entry
 setlocal EnableExtensions EnableDelayedExpansion
 set "UPDATER_STAGED="
 set "MATCHING_UPDATER="
@@ -8,7 +22,7 @@ rem Update the existing Git working copy in place. Never clone a new project fol
 set "DEFAULT_BRANCH=arena/53471627-grnd-complaints"
 if not defined ADMINTRACK_INSTALLER_BRANCH set "ADMINTRACK_INSTALLER_BRANCH=%DEFAULT_BRANCH%"
 
-pushd "%~dp0" >nul
+pushd "%ADMINTRACK_UPDATER_ROOT%" >nul
 set "PROJECT_DIR=%CD%"
 
 echo.
@@ -171,6 +185,7 @@ set "ADMINTRACK_READ_ONLY=true"
 call npm run dev
 set "EXIT_CODE=!ERRORLEVEL!"
 popd
+del /q "%~f0" >nul 2>&1
 exit /b !EXIT_CODE!
 
 :backup_and_restore_tracked_files
@@ -316,4 +331,5 @@ echo.
 echo Updater stopped safely. It ran no database migration or CSV import.
 popd
 if /i not "%ADMINTRACK_UPDATER_NO_PAUSE%"=="1" pause
+del /q "%~f0" >nul 2>&1
 exit /b 1

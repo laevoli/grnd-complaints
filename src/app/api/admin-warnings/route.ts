@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
-import { warnings } from "@/db/schema";
+import { admins, warnings } from "@/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { getCsvFixture } from "@/lib/csv-fixture";
 import { OPERATOR_ROLES, requireRoles, requireUser } from "@/lib/api-auth";
@@ -39,6 +39,15 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const [targetAdmin] = await db
+      .select({ username: admins.username })
+      .from(admins)
+      .where(eq(admins.username, playerName))
+      .limit(1);
+    if (!targetAdmin) {
+      return NextResponse.json({ error: "Выберите администратора из актуального списка" }, { status: 400 });
+    }
+
     const [inserted] = await db
       .insert(warnings)
       .values({ type: "admin", playerName, reason, complaintNumber: complaintNumber || null, issuedBy: auth.user.username })

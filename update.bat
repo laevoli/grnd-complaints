@@ -17,7 +17,9 @@ echo Project folder: "%PROJECT_DIR%"
 echo Update branch: %ADMINTRACK_INSTALLER_BRANCH%
 echo This updater will not create another project folder.
 echo Untracked files are kept; conflicting local data stops the update.
-echo No database migration or CSV import is run. The local server will use read-only mode.
+echo No migrations or CSV imports are run. One requested owner-login rename is attempted only on loopback DB.
+echo The rename is from Maxim_Bulkin to Hillesi_Hardware; password stays unchanged and no DB backup is made.
+echo The local server will use read-only mode.
 if /i not "%ADMINTRACK_UPDATER_NO_PAUSE%"=="1" echo Stop any existing npm run dev window first if it is using port 3000.
 
 where git >nul 2>&1
@@ -152,6 +154,11 @@ echo.
 echo Running security and behavior tests...
 call npm test
 if errorlevel 1 goto checks_failed
+
+echo.
+echo Applying the requested owner-login rename to the local loopback database...
+node scripts/rename-local-owner.mjs
+if errorlevel 1 echo WARNING: Owner login was not changed; the app will still start. Review the message above.
 
 echo.
 echo Updated in this folder; no new project folder was created.

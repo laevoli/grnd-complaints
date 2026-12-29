@@ -55,6 +55,7 @@ export default function SiteAtmosphere() {
 
   return (
     <div className="site-atmosphere" aria-hidden="true">
+      <div className="site-atmosphere__art" />
       <div className="site-atmosphere__aurora" />
       <div className="site-atmosphere__spotlight" />
       <div className="site-atmosphere__grid" />

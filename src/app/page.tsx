@@ -3,20 +3,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import BackgroundPicker from "@/components/BackgroundPicker";
 import StatsPanel from "@/components/StatsPanel";
 import AdminsPanel from "@/components/AdminsPanel";
 import BulkImportPanel from "@/components/BulkImportPanel";
 import ComplaintsPanel from "@/components/ComplaintsPanel";
-import WarningsPanel from "@/components/WarningsPanel";
 import AdminWarningsPanel from "@/components/AdminWarningsPanel";
 import UsersPanel from "@/components/UsersPanel";
 import SalaryPanel from "@/components/SalaryPanel";
 import SyncAdminsPanel from "@/components/SyncAdminsPanel";
 import { AppAccessProvider, canManageAccess, canWriteAccess, type AppAccess, type AppRole } from "@/components/AppAccessContext";
-import { Activity, BarChart3, DollarSign, FileText, LogOut, RefreshCw, ShieldAlert, Upload, UserCheck, UserCog, Users } from "lucide-react";
+import { Activity, BarChart3, DollarSign, FileText, LogOut, RefreshCw, Upload, UserCheck, UserCog, Users } from "lucide-react";
 import { ErrorNotice, LoadingState } from "@/components/ui";
 
-type Tab = "stats" | "admins" | "sync" | "bulk" | "complaints" | "warnings" | "admin-warnings" | "salary" | "users";
+type Tab = "stats" | "admins" | "sync" | "bulk" | "complaints" | "admin-warnings" | "salary" | "users";
 type AuthResponse = {
   user: { id: number; username: string; role: AppRole } | null;
   previewMode?: boolean;
@@ -92,7 +92,6 @@ export default function HomePage() {
       { key: "sync", label: "Обновить состав", icon: <RefreshCw size={18} />, ownerOnly: true },
       { key: "bulk", label: "Загрузить ЖБ", icon: <Upload size={18} />, writeOnly: true },
       { key: "complaints", label: "Список ЖБ", icon: <FileText size={18} /> },
-      { key: "warnings", label: "Предупреждения", icon: <ShieldAlert size={18} /> },
       { key: "admin-warnings", label: "Предупреждения админов", icon: <UserCheck size={18} /> },
       { key: "salary", label: "Зарплата", icon: <DollarSign size={18} />, operatorOnly: true },
       { key: "users", label: "Пользователи", icon: <UserCog size={18} />, ownerOnly: true },
@@ -151,6 +150,7 @@ export default function HomePage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center justify-end gap-2">
+              <BackgroundPicker />
               <div className="rounded-xl border border-slate-700/70 bg-slate-950/40 px-3 py-2 text-right">
                 <p className="max-w-48 truncate text-xs font-semibold text-slate-200">{access.username}</p>
                 <p className="text-[10px] text-slate-500">{roleLabel[access.role]}{access.readOnlyMode ? " · только чтение" : ""}</p>
@@ -199,7 +199,6 @@ export default function HomePage() {
           {visibleActiveTab === "sync" && canManage && <SyncAdminsPanel />}
           {visibleActiveTab === "bulk" && canWrite && <BulkImportPanel />}
           {visibleActiveTab === "complaints" && <ComplaintsPanel />}
-          {visibleActiveTab === "warnings" && <WarningsPanel />}
           {visibleActiveTab === "admin-warnings" && <AdminWarningsPanel />}
           {visibleActiveTab === "salary" && <SalaryPanel />}
           {visibleActiveTab === "users" && canManage && <UsersPanel />}

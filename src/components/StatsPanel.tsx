@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Copy, Crown, Medal, ShieldAlert, Star, Users } from "lucide-react";
+import { Activity, AlertTriangle, CalendarDays, CheckCircle2, Copy, Crown, Medal, ShieldAlert, Star, Trophy, Users } from "lucide-react";
 import { isCompensatedAdminLevel } from "@/lib/admin-level-rules";
+import { getAdminLevelPalette } from "@/lib/admin-level-palette";
+import { WEEKLY_NORM, type FirstNormCompletion } from "@/lib/weekly-norm";
 import {
   Badge,
   EmptyState,
@@ -10,6 +12,7 @@ import {
   LoadingState,
   MetricCard,
   PageHeader,
+  formatDateTime,
   SectionCard,
 } from "@/components/ui";
 
@@ -26,8 +29,10 @@ type AdminStats = {
 };
 type UnassignedHandler = { username: string; stats: CountStats };
 type StatsResponse = {
+  error?: string;
   admins: AdminStats[];
   unassigned: CountStats & { handlers: UnassignedHandler[] };
+  firstNormCompletion?: FirstNormCompletion | null;
 };
 
 const emptyUnassigned: StatsResponse["unassigned"] = {
@@ -37,8 +42,6 @@ const emptyUnassigned: StatsResponse["unassigned"] = {
   month: 0,
   handlers: [],
 };
-
-const WEEKLY_NORM = 25;
 
 const periods: { key: Period; label: string }[] = [
   { key: "day", label: "День" },
@@ -63,6 +66,7 @@ function formatDiscordDisplay(discordTag?: string | null) {
 export default function StatsPanel() {
   const [admins, setAdmins] = useState<AdminStats[]>([]);
   const [unassigned, setUnassigned] = useState<StatsResponse["unassigned"]>(emptyUnassigned);
+  const [firstNormCompletion, setFirstNormCompletion] = useState<FirstNormCompletion | null>(null);
   const [period, setPeriod] = useState<Period>("week");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -70,26 +74,33 @@ export default function StatsPanel() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/stats")
-      .then(async (response) => {
-        const data = await response.json();
+    let hasLoaded = false;
+    const loadStats = async () => {
+      try {
+        const response = await fetch("/api/stats", { cache: "no-store" });
+        const data = await response.json() as StatsResponse;
         if (!response.ok) throw new Error(data.error || "Не удалось загрузить статистику");
-        return data as StatsResponse;
-      })
-      .then((data) => {
         if (alive) {
           setAdmins(data.admins);
           setUnassigned(data.unassigned ?? emptyUnassigned);
+          setFirstNormCompletion(data.firstNormCompletion ?? null);
+          setError("");
         }
-      })
-      .catch((reason: unknown) => {
+      } catch (reason) {
         if (alive) setError(reason instanceof Error ? reason.message : "Ошибка загрузки");
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+      } finally {
+        if (alive && !hasLoaded) setLoading(false);
+        hasLoaded = true;
+      }
+    };
+
+    void loadStats();
+    const refreshTimer = window.setInterval(() => void loadStats(), 60_000);
+    window.addEventListener("focus", loadStats);
     return () => {
       alive = false;
+      window.clearInterval(refreshTimer);
+      window.removeEventListener("focus", loadStats);
     };
   }, []);
 
@@ -170,10 +181,10 @@ export default function StatsPanel() {
             <MetricCard label="Вне списка" value={unassignedCount} detail={`${unassigned.handlers.length} имён без карточки`} icon={AlertTriangle} tone="amber" />
           </div>
 
-          <section className="mb-6 rounded-2xl border border-rose-900/50 bg-slate-900/70 p-5">
+          <section className="weekly-norm-panel mb-6 rounded-xl border p-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-rose-800/70 bg-rose-500/10 text-rose-300"><ShieldAlert size={20} /></span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-violet-200 bg-violet-100 text-violet-700"><ShieldAlert size={20} /></span>
                 <div>
                   <h2 className="font-semibold text-white">Недельная норма ({WEEKLY_NORM} ЖБ)</h2>
                   <p className="mt-1 text-xs text-slate-400">В норму включены только администраторы 3-го и 4-го уровней. Выполнили: {passedNormCount} из {quotaAdmins.length}.</p>
@@ -183,28 +194,49 @@ export default function StatsPanel() {
                 type="button"
                 onClick={() => void copyDebtorsToClipboard()}
                 disabled={debtors.length === 0}
-                className="inline-flex items-center gap-2 rounded-xl border border-rose-800/70 bg-rose-950/40 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-900/60 disabled:cursor-not-allowed disabled:opacity-50"
+                className="site-button site-button--secondary inline-flex items-center gap-2 px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {copied ? <CheckCircle2 size={15} /> : <Copy size={15} />}
                 {copied ? "Скопировано" : "Скопировать список должников"}
               </button>
             </div>
+            {firstNormCompletion ? (
+              <div className="first-norm-result mt-4 flex items-center gap-3 rounded-lg border px-4 py-3">
+                <Trophy size={18} className="shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">Первым недельную норму выполнил {firstNormCompletion.username}</p>
+                  <p className="mt-0.5 text-xs">Уровень {firstNormCompletion.level} · {WEEKLY_NORM}-я ЖБ закрыта {formatDateTime(firstNormCompletion.completedAt)}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="first-norm-pending mt-4 flex items-center gap-2 rounded-lg border px-4 py-3 text-sm">
+                <Trophy size={16} />Пока никто из администраторов 3-го и 4-го уровней не достиг нормы за эту неделю.
+              </div>
+            )}
             {debtors.length === 0 ? (
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-800/60 bg-emerald-950/25 px-4 py-3 text-sm text-emerald-200"><CheckCircle2 size={16} />Все отслеживаемые администраторы выполнили норму.</div>
+              <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                <CheckCircle2 size={16} />{quotaAdmins.length === 0 ? "Нет администраторов 3-го или 4-го уровня в составе." : "Все отслеживаемые администраторы выполнили норму."}
+              </div>
             ) : (
               <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {debtors.map((admin) => (
-                  <div key={admin.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/45 px-3.5 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-white">{admin.username}</p>
-                      <p className="mt-1 truncate text-[11px] text-slate-500">{admin.discordTag ? formatDiscordDisplay(admin.discordTag) : `Уровень ${admin.level}`}{admin.onVacation ? " · В отпуске" : ""}</p>
+                {debtors.map((admin) => {
+                  const palette = getAdminLevelPalette(admin.level);
+                  return (
+                    <div key={admin.id} data-sound-card className="quota-admin-card flex items-center justify-between gap-3 rounded-lg border px-3.5 py-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${palette.accent}`} aria-hidden="true" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-white">{admin.username}</p>
+                          <p className="mt-1 truncate text-[11px] text-slate-500">{admin.discordTag ? formatDiscordDisplay(admin.discordTag) : `Уровень ${admin.level}`}{admin.onVacation ? " · В отпуске" : ""}</p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-sm font-bold text-rose-700">{admin.stats.week}/{WEEKLY_NORM}</p>
+                        <p className="text-[10px] text-slate-500">не хватает {WEEKLY_NORM - admin.stats.week}</p>
+                      </div>
                     </div>
-                    <div className="shrink-0 text-right">
-                      <p className="text-sm font-bold text-rose-300">{admin.stats.week}/{WEEKLY_NORM}</p>
-                      <p className="text-[10px] text-slate-500">не хватает {WEEKLY_NORM - admin.stats.week}</p>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -215,19 +247,20 @@ export default function StatsPanel() {
                 {topThree.map((admin, index) => {
                   const placeTone = index === 0 ? "amber" : index === 1 ? "blue" : "violet";
                   const PlaceIcon = index === 0 ? Crown : Medal;
+                  const levelPalette = getAdminLevelPalette(admin.level);
                   return (
                     <div key={admin.id} className={`glass-surface relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950/50 p-4 ${index === 0 ? "md:-translate-y-1" : ""}`}>
                       <div className="flex items-center justify-between">
                         <Badge tone={placeTone}><PlaceIcon size={12} /> {index + 1} место</Badge>
-                        <span className="text-xs text-slate-500">ур. {admin.level}</span>
+                        <span className={`level-pill border px-2 py-1 text-[10px] font-semibold ${levelPalette.badge}`}>ур. {admin.level}</span>
                       </div>
                       <p className="mt-4 truncate text-base font-semibold text-white">{admin.username}</p>
                       <div className="mt-2 flex items-end justify-between">
                         <span className="text-3xl font-bold text-white">{getCount(admin, period)}</span>
                         <span className="pb-1 text-xs text-slate-500">жалоб</span>
                       </div>
-                      <div className="mt-3 flex gap-1 text-amber-300">
-                        {Array.from({ length: admin.level === 6 ? 6 : 5 }, (_, i) => <Star key={i} size={12} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-700"} />)}
+                      <div className={`mt-3 flex gap-1 ${levelPalette.star}`}>
+                        {Array.from({ length: admin.level === 6 ? 6 : 5 }, (_, i) => <Star key={i} size={12} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-300"} />)}
                       </div>
                     </div>
                   );
@@ -240,14 +273,15 @@ export default function StatsPanel() {
                 {ranked.slice(0, 6).map((admin, index) => {
                   const count = getCount(admin, period);
                   const percentage = Math.max(count > 0 ? 5 : 0, (count / maxCount) * 100);
+                  const palette = getAdminLevelPalette(admin.level);
                   return (
                     <div key={admin.id}>
                       <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
-                        <span className="truncate text-slate-300"><span className="mr-2 text-slate-600">{String(index + 1).padStart(2, "0")}</span>{admin.username}</span>
+                        <span className="flex min-w-0 items-center gap-2 truncate text-slate-700"><span className="text-slate-500">{String(index + 1).padStart(2, "0")}</span><span className={`h-2 w-2 shrink-0 rounded-full ${palette.accent}`} aria-hidden="true" />{admin.username}</span>
                         <span className="font-semibold text-white">{count}</span>
                       </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-slate-800">
-                        <div className="h-full rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-400 transition-all" style={{ width: `${percentage}%` }} />
+                      <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                        <div className={`h-full rounded-full ${palette.accent} transition-all`} style={{ width: `${percentage}%` }} />
                       </div>
                     </div>
                   );
@@ -265,7 +299,7 @@ export default function StatsPanel() {
                     <tr key={admin.id} className="border-b border-slate-800/70 last:border-0 hover:bg-slate-800/30">
                       <td className="px-3 py-3.5 text-sm text-slate-500">{index < 3 ? ["🥇", "🥈", "🥉"][index] : `#${index + 1}`}</td>
                       <td className="px-3 py-3.5"><span className="font-medium text-white">{admin.username}</span><div className="mt-0.5 text-[11px] text-slate-500">{admin.instructionPassed ? "Инструктаж пройден" : "Инструктаж не отмечен"}</div></td>
-                      <td className="px-3 py-3.5"><span className="inline-flex items-center gap-1 text-amber-300"><Star size={13} fill="currentColor" />{admin.level}</span></td>
+                      <td className="px-3 py-3.5"><span className={`level-pill border px-2 py-1 text-xs font-semibold ${getAdminLevelPalette(admin.level).badge}`}><Star size={12} fill="currentColor" />{admin.level}</span></td>
                       <td className="px-3 py-3.5"><Badge tone={admin.onVacation ? "amber" : "green"}>{admin.onVacation ? "В отпуске" : "На смене"}</Badge></td>
                       <td className="px-3 py-3.5 text-right text-base font-semibold text-white">{getCount(admin, period)}</td>
                     </tr>

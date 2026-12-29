@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import SiteAtmosphere from "@/components/SiteAtmosphere";
+import UiSoundEffects from "@/components/UiSoundEffects";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-screen text-slate-100 antialiased selection:bg-violet-500/40 selection:text-white">
         <SiteAtmosphere />
         <div className="site-content">{children}</div>
+        <UiSoundEffects />
       </body>
     </html>
   );

@@ -29,6 +29,8 @@ import {
   SectionCard,
 } from "@/components/ui";
 
+type AdminOption = { id: number; username: string; level: number };
+
 type AdminWarning = {
   id: number;
   playerName: string;
@@ -58,10 +60,17 @@ async function readResponse<T>(response: Response, fallback: string): Promise<T>
 }
 
 async function fetchWarnings() {
-  const response = await fetch(WARNINGS_ENDPOINT);
+  const response = await fetch(WARNINGS_ENDPOINT, { cache: "no-store" });
   const warningData = await readResponse<AdminWarning[]>(response, "Не удалось загрузить предупреждения");
   if (!Array.isArray(warningData)) throw new Error("Сервер вернул данные в неожиданном формате");
   return warningData;
+}
+
+async function fetchAdmins() {
+  const response = await fetch("/api/admins", { cache: "no-store" });
+  const adminData = await readResponse<AdminOption[]>(response, "Не удалось загрузить список администраторов");
+  if (!Array.isArray(adminData)) throw new Error("Сервер вернул список администраторов в неожиданном формате");
+  return adminData;
 }
 
 function errorMessage(cause: unknown, fallback: string) {
@@ -96,6 +105,7 @@ export default function AdminWarningsPanel() {
   const access = useAppAccess();
   const canWrite = canWriteAccess(access);
   const [warnings, setWarnings] = useState<AdminWarning[]>([]);
+  const [admins, setAdmins] = useState<AdminOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -105,7 +115,7 @@ export default function AdminWarningsPanel() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [expandedPlayers, setExpandedPlayers] = useState<Set<string>>(new Set());
 
-  const [playerName, setPlayerName] = useState("");
+  const [adminName, setAdminName] = useState("");
   const [reason, setReason] = useState("");
   const [complaintNumber, setComplaintNumber] = useState("");
 
@@ -114,8 +124,9 @@ export default function AdminWarningsPanel() {
     setError("");
 
     try {
-      const data = await fetchWarnings();
-      setWarnings(data);
+      const [warningData, adminData] = await Promise.all([fetchWarnings(), fetchAdmins()]);
+      setWarnings(warningData);
+      setAdmins(adminData);
     } catch (cause) {
       setError(errorMessage(cause, "Не удалось загрузить данные"));
     } finally {
@@ -127,8 +138,11 @@ export default function AdminWarningsPanel() {
     let active = true;
     const loadInitialData = async () => {
       try {
-        const data = await fetchWarnings();
-        if (active) setWarnings(data);
+        const [warningData, adminData] = await Promise.all([fetchWarnings(), fetchAdmins()]);
+        if (active) {
+          setWarnings(warningData);
+          setAdmins(adminData);
+        }
       } catch (cause) {
         if (active) setError(errorMessage(cause, "Не удалось загрузить данные"));
       } finally {
@@ -166,7 +180,7 @@ export default function AdminWarningsPanel() {
   }, [warnings, query]);
 
   const totalLinkedComplaints = warnings.filter((warning) => Boolean(warning.complaintNumber)).length;
-  const canSave = Boolean(playerName.trim() && reason.trim());
+  const canSave = Boolean(adminName.trim() && reason.trim());
 
   const toggleExpand = (name: string) => {
     setExpandedPlayers((previous) => {
@@ -188,13 +202,13 @@ export default function AdminWarningsPanel() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          playerName: playerName.trim(),
+          playerName: adminName.trim(),
           reason: reason.trim(),
           complaintNumber: complaintNumber.trim() || null,
         }),
       });
       await readResponse<AdminWarning>(response, "Не удалось сохранить предупреждение");
-      setPlayerName("");
+      setAdminName("");
       setReason("");
       setComplaintNumber("");
       setShowForm(false);
@@ -265,15 +279,19 @@ export default function AdminWarningsPanel() {
         >
           <form onSubmit={handleAdd} className="grid gap-4 md:grid-cols-2">
             <label className="text-xs font-medium text-slate-400">
-              Ник администратора *
-              <input
+              Администратор *
+              <select
                 required
-                maxLength={100}
-                value={playerName}
-                onChange={(event) => setPlayerName(event.target.value)}
+                value={adminName}
+                onChange={(event) => setAdminName(event.target.value)}
                 className={`${inputClassName} mt-1.5`}
-                placeholder="Admin_Name"
-              />
+                disabled={admins.length === 0}
+              >
+                <option value="">{admins.length ? "Выберите администратора" : "Список администраторов пуст"}</option>
+                {admins.map((admin) => (
+                  <option key={admin.id} value={admin.username}>Ур. {admin.level} · {admin.username}</option>
+                ))}
+              </select>
             </label>
             <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-400 md:col-span-2">
               <span className="text-violet-300">Выдающий:</span>
@@ -346,7 +364,7 @@ export default function AdminWarningsPanel() {
               const groupId = `admin-warning-group-${index}`;
 
               return (
-                <div key={group.playerName} className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/25">
+                <div key={group.playerName} data-sound-card className="overflow-hidden rounded-xl border border-slate-800 bg-slate-950/25">
                   <button
                     type="button"
                     onClick={() => toggleExpand(group.playerName)}

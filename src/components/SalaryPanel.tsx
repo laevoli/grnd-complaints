@@ -181,7 +181,7 @@ export default function SalaryPanel() {
         <>
           <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard label="К выплате" value={formatMoney(totals.total)} detail="Итого за неделю" icon={Wallet} tone="violet" />
-            <MetricCard label="Базовая часть" value={formatMoney(totals.base)} detail={`${totals.complaints} закрытых жалоб × 5 ₽`} icon={Coins} tone="blue" />
+            <MetricCard label="Базовая часть" value={formatMoney(totals.base)} detail={`${totals.complaints} закрытых жалоб × 5 GC`} icon={Coins} tone="blue" />
             <MetricCard label="Бонусы" value={formatMoney(totals.bonuses)} detail="Недельные начисления" icon={Award} tone="amber" />
             <MetricCard label="Администраторы" value={salary?.data.length ?? 0} detail="с начислениями за период" icon={TrendingUp} tone="green" />
           </div>
@@ -204,7 +204,7 @@ export default function SalaryPanel() {
               })}
             </div>
           )}
-          <SectionCard title="Расчёт по администраторам" description="Базовая ставка — 5 ₽ за закрытую жалобу" action={<Badge tone="violet"><CircleDollarSign size={13} />Итого {formatMoney(totals.total)}</Badge>}>
+          <SectionCard title="Расчёт по администраторам" description="Базовая ставка — 5 GC за закрытую жалобу" action={<Badge tone="violet"><CircleDollarSign size={13} />Итого {formatMoney(totals.total)}</Badge>}>
             {!salary?.data.length ? <EmptyState title="Нет начислений за эту неделю" description="После закрытия жалоб начисления появятся в этом списке." icon={Wallet} /> : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[840px]">
@@ -226,7 +226,7 @@ export default function SalaryPanel() {
               </div>
             )}
           </SectionCard>
-          <p className="mt-4 flex items-center gap-2 text-xs text-slate-500"><Download size={13} />Расчёт основан на данных журнала жалоб; суммы указаны в рублях.</p>
+          <p className="mt-4 flex items-center gap-2 text-xs text-slate-500"><Download size={13} />Расчёт основан на данных журнала жалоб; одна закрытая жалоба — 5 GC.</p>
         </>
       )}
     </div>

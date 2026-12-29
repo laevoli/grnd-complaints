@@ -1,25 +1,47 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { complaints, admins } from "@/db/schema";
-import { gte, count } from "drizzle-orm";
+import { and, asc, count, gte, inArray, lte } from "drizzle-orm";
 import { startOfDay, startOfWeek, startOfMonth } from "date-fns";
 import { getCsvFixture } from "@/lib/csv-fixture";
+import { isCompensatedAdminLevel } from "@/lib/admin-level-rules";
+import { findFirstNormCompletion } from "@/lib/weekly-norm";
 import { requireUser } from "@/lib/api-auth";
 
 export async function GET() {
   try {
-    const fixture = await getCsvFixture();
-    if (fixture) return NextResponse.json(fixture.stats);
-
-    const auth = await requireUser();
-    if (!auth.ok) return auth.response;
-
     const now = new Date();
     const dayStart = startOfDay(now);
     const weekStart = startOfWeek(now, { weekStartsOn: 1 });
     const monthStart = startOfMonth(now);
 
+    const fixture = await getCsvFixture();
+    if (fixture) {
+      return NextResponse.json({
+        ...fixture.stats,
+        firstNormCompletion: findFirstNormCompletion(fixture.admins, fixture.complaints, weekStart, now),
+      });
+    }
+
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
+
     const allAdmins = await db.select().from(admins).orderBy(admins.level, admins.username);
+    const quotaAdminNames = allAdmins
+      .filter((admin) => isCompensatedAdminLevel(admin.level))
+      .map((admin) => admin.username);
+    const normComplaintRows = quotaAdminNames.length === 0
+      ? []
+      : await db
+        .select({ id: complaints.id, processedBy: complaints.processedBy, closedAt: complaints.closedAt })
+        .from(complaints)
+        .where(and(
+          gte(complaints.closedAt, weekStart),
+          lte(complaints.closedAt, now),
+          inArray(complaints.processedBy, quotaAdminNames),
+        ))
+        .orderBy(asc(complaints.closedAt), asc(complaints.id));
+    const firstNormCompletion = findFirstNormCompletion(allAdmins, normComplaintRows, weekStart, now);
 
     // Total per admin
     const totalStats = await db
@@ -110,7 +132,7 @@ export async function GET() {
       return b.level - a.level;
     });
 
-    return NextResponse.json({ admins: result, unassigned });
+    return NextResponse.json({ admins: result, unassigned, firstNormCompletion });
   } catch {
     return NextResponse.json({ error: "Не удалось загрузить статистику" }, { status: 500 });
   }

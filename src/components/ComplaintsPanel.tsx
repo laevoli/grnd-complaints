@@ -5,6 +5,7 @@ import { canWriteAccess, useAppAccess } from "@/components/AppAccessContext";
 import { ChevronLeft, ChevronRight, FileText, Search, Trash2 } from "lucide-react";
 import {
   Badge,
+  buttonSecondaryClassName,
   EmptyState,
   ErrorNotice,
   formatDateTime,
@@ -101,6 +102,7 @@ export default function ComplaintsPanel() {
   const pageRows = filtered.slice((visiblePage - 1) * pageSize, visiblePage * pageSize);
   const pageStart = filtered.length ? (visiblePage - 1) * pageSize + 1 : 0;
   const pageEnd = Math.min(visiblePage * pageSize, filtered.length);
+  const hasFilters = Boolean(query.trim()) || server !== "all" || processor !== "all";
 
   async function removeComplaint(item: Complaint) {
     if (!canWrite || !window.confirm(`Удалить жалобу №${item.complaintNumber}?`)) return;
@@ -121,12 +123,43 @@ export default function ComplaintsPanel() {
       <SectionCard
         title="Журнал жалоб"
         description="Поиск по номеру, участнику или администратору"
-        action={<div className="flex flex-wrap gap-2">
-          <label className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" /><input value={query} onChange={(e) => { setQuery(e.target.value); setCurrentPage(1); }} className={`${inputClassName} w-52 !py-2 pl-9`} placeholder="Поиск…" /></label>
-          <select value={server} onChange={(e) => { setServer(e.target.value); setCurrentPage(1); }} className={`${inputClassName} w-36 !py-2`}><option value="all">Все серверы</option>{servers.map((value) => <option key={value} value={value}>Сервер {value}</option>)}</select>
-          <select value={processor} onChange={(e) => { setProcessor(e.target.value); setCurrentPage(1); }} className={`${inputClassName} w-44 !py-2`} aria-label="Фильтр по обработавшему"><option value="all">Все обработавшие</option>{processors.map((value) => <option key={value} value={value}>{value}</option>)}</select>
-        </div>}
+        action={<Badge tone="blue">Найдено: {filtered.length}</Badge>}
       >
+        <div className="filter-toolbar mb-5 grid gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-[minmax(260px,1.6fr)_minmax(150px,.7fr)_minmax(180px,1fr)_auto]">
+          <label className="block min-w-0 text-xs font-medium text-slate-600">
+            Поиск
+            <span className="relative mt-1.5 block">
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <input
+                value={query}
+                onChange={(event) => { setQuery(event.target.value); setCurrentPage(1); }}
+                className={`${inputClassName} w-full pl-9`}
+                placeholder="Номер, участник или администратор"
+                aria-label="Поиск по журналу жалоб"
+              />
+            </span>
+          </label>
+          <label className="block min-w-0 text-xs font-medium text-slate-600">
+            Сервер
+            <select value={server} onChange={(event) => { setServer(event.target.value); setCurrentPage(1); }} className={`${inputClassName} mt-1.5 w-full`}>
+              <option value="all">Все серверы</option>
+              {servers.map((value) => <option key={value} value={value}>Сервер {value}</option>)}
+            </select>
+          </label>
+          <label className="block min-w-0 text-xs font-medium text-slate-600">
+            Обработал
+            <select value={processor} onChange={(event) => { setProcessor(event.target.value); setCurrentPage(1); }} className={`${inputClassName} mt-1.5 w-full`} aria-label="Фильтр по обработавшему">
+              <option value="all">Все администраторы</option>
+              {processors.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={!hasFilters}
+            onClick={() => { setQuery(""); setServer("all"); setProcessor("all"); setCurrentPage(1); }}
+            className={`${buttonSecondaryClassName} self-end whitespace-nowrap px-3 py-2 text-xs disabled:opacity-50`}
+          >Сбросить</button>
+        </div>
         {loading ? <LoadingState /> : filtered.length === 0 ? <EmptyState title="Жалобы не найдены" description={items.length ? "Измените параметры поиска." : "Загрузите первую жалобу, чтобы она появилась в журнале."} icon={FileText} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1020px]">

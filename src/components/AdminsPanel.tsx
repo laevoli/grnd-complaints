@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { canWriteAccess, useAppAccess } from "@/components/AppAccessContext";
 import { safeHttpsUrl } from "@/lib/input-validation";
+import { getAdminLevelPalette } from "@/lib/admin-level-palette";
 import { BookOpenCheck, CalendarDays, Check, Pencil, Plane, Plus, Search, ShieldCheck, Star, Trash2, Users, X } from "lucide-react";
 import {
   Badge,
@@ -47,9 +48,10 @@ function safePhotoUrl(value?: string | null) {
 
 function AdminAvatar({ admin }: { admin: Admin }) {
   const photoUrl = safePhotoUrl(admin.photoUrl);
+  const palette = getAdminLevelPalette(admin.level);
   return photoUrl
-    ? <div role="img" aria-label={`Фото ${admin.username}`} className="h-12 w-12 shrink-0 rounded-xl border border-slate-700 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }} />
-    : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600/30 to-indigo-500/20 text-sm font-bold text-violet-100">{initials(admin.username)}</div>;
+    ? <div role="img" aria-label={`Фото ${admin.username}`} className={`h-12 w-12 shrink-0 rounded-lg border-2 ${palette.border} bg-cover bg-center`} style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }} />
+    : <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-sm font-bold ${palette.avatar}`}>{initials(admin.username)}</div>;
 }
 
 export default function AdminsPanel() {
@@ -213,15 +215,17 @@ export default function AdminsPanel() {
         <EmptyState title="Администраторы не найдены" description="Измените запрос или очистите поле поиска." icon={Search} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filteredAdmins.map((admin) => (
+          {filteredAdmins.map((admin) => {
+            const palette = getAdminLevelPalette(admin.level);
+            return (
             <SectionCard key={admin.id} className="relative overflow-hidden" bodyClassName="p-4">
-              <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-indigo-500" />
+              <div className={`absolute inset-x-0 top-0 h-1 ${palette.accent}`} />
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <AdminAvatar admin={admin} />
                   <div className="min-w-0">
                     <h3 className="truncate font-semibold text-white">{admin.username}</h3>
-                    <p className="mt-1 text-xs text-slate-500">Уровень {admin.level}</p>
+                    <p className="mt-1"><span className={`level-pill border px-2 py-0.5 text-[10px] font-semibold ${palette.badge}`}>Уровень {admin.level}</span></p>
                     {admin.discordTag?.trim() && <p className="mt-1 truncate text-[11px] text-indigo-300">Discord: {formatDiscordLabel(admin.discordTag)}</p>}
                   </div>
                 </div>
@@ -230,7 +234,7 @@ export default function AdminsPanel() {
                   <button type="button" title="Удалить" aria-label={`Удалить ${admin.username}`} className="h-8 w-8 rounded-lg text-slate-500 hover:bg-rose-950/60 hover:text-rose-300" onClick={() => void removeAdmin(admin)}><Trash2 size={15} className="mx-auto" /></button>
                 </div>}
               </div>
-              <div className="mt-3 flex items-center gap-1 text-amber-300">{Array.from({ length: admin.level === 6 ? 6 : 5 }, (_, i) => <Star key={i} size={13} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-700"} />)}<span className="ml-1 text-[11px] text-slate-500">{admin.level}/{admin.level === 6 ? 6 : 5}</span></div>
+              <div className={`mt-3 flex items-center gap-1 ${palette.star}`}>{Array.from({ length: admin.level === 6 ? 6 : 5 }, (_, i) => <Star key={i} size={13} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-300"} />)}<span className="ml-1 text-[11px] text-slate-500">{admin.level}/{admin.level === 6 ? 6 : 5}</span></div>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Badge tone={admin.onVacation ? "amber" : "green"}>{admin.onVacation ? <><Plane size={12} />Отпуск</> : "На смене"}</Badge>
                 <Badge tone={admin.instructionPassed ? "blue" : "gray"}>{admin.instructionPassed ? <><Check size={12} />Инструктаж пройден</> : <><BookOpenCheck size={12} />Инструктаж</>}</Badge>
@@ -241,7 +245,8 @@ export default function AdminsPanel() {
                 <button type="button" className={buttonSecondaryClassName + " flex-1 !px-2 !py-2 text-xs"} onClick={() => void updateAdmin(admin, { instructionPassed: !admin.instructionPassed })}><BookOpenCheck size={14} />Инструктаж</button>
               </div>}
             </SectionCard>
-          ))}
+            );
+          })}
         </div>
       )}
 

@@ -189,7 +189,7 @@ export function formatDateTime(value?: string | Date | null, dateOnly = false) {
 }
 
 export function formatMoney(amount: number) {
-  return `${new Intl.NumberFormat("ru-RU").format(amount)} ₽`;
+  return `${new Intl.NumberFormat("ru-RU").format(amount)} GC`;
 }
 
 export function initials(name: string) {

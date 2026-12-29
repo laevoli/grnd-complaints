@@ -11,6 +11,10 @@ $conflictProject = Join-Path $testRoot "conflict-project"
 $divergedProject = Join-Path $testRoot "diverged-project"
 $stagedProject = Join-Path $testRoot "staged-project"
 $updateBranch = "preview/updates"
+$updaterText = [System.IO.File]::ReadAllText((Join-Path $repoRoot "update.bat"))
+if ([regex]::IsMatch($updaterText, "(?<!`r)`n")) {
+  throw "update.bat must use CRLF line endings so Windows cmd.exe parses it consistently."
+}
 
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 New-Item -ItemType Directory -Path $seed | Out-Null

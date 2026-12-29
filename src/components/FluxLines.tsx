@@ -325,6 +325,7 @@ export default function FluxLines({
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    container.dataset.fluxWebgl = "ready";
 
     const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
     const colorCache = new Map<string, RGB>();
@@ -534,6 +535,7 @@ export default function FluxLines({
       document.documentElement.removeEventListener("pointerleave", onPointerLeave);
       document.removeEventListener("visibilitychange", onVisibility);
       motionQuery?.removeEventListener?.("change", onMotionPreferenceChange);
+      delete container.dataset.fluxWebgl;
       gl.deleteProgram(program);
       gl.deleteBuffer(buffer);
       gl.deleteVertexArray(vao);
@@ -554,6 +556,12 @@ export default function FluxLines({
       style={containerStyle}
       {...rest}
     >
+      <svg className="flux-lines-fallback" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path className="flux-lines-fallback__line flux-lines-fallback__line--lavender" d="M-80 290 C 130 95 350 145 470 320 S 790 515 960 330 S 1280 110 1680 270" />
+        <path className="flux-lines-fallback__line flux-lines-fallback__line--sage" d="M-100 555 C 150 720 340 350 595 430 S 920 710 1130 520 S 1430 355 1700 560" />
+        <path className="flux-lines-fallback__line flux-lines-fallback__line--blue" d="M-120 120 C 130 250 360 80 585 170 S 930 310 1130 175 S 1440 55 1710 165" />
+        <path className="flux-lines-fallback__line flux-lines-fallback__line--sand" d="M-90 790 C 170 630 390 865 635 745 S 985 545 1210 730 S 1480 860 1700 735" />
+      </svg>
       <canvas ref={canvasRef} className="flux-lines-canvas" aria-hidden="true" />
     </div>
   );

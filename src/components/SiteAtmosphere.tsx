@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import FluxLines from "@/components/FluxLines";
 
-const SITE_FLUX_COLORS = ["#9e91b5", "#91ab9e", "#8da7b8", "#c2a88f"];
+const SITE_FLUX_COLORS = ["#9073b0", "#5f8f78", "#648aa6", "#bd8968"];
 
 export default function SiteAtmosphere() {
   useEffect(() => {
@@ -63,26 +63,26 @@ export default function SiteAtmosphere() {
         className="site-atmosphere__flux"
         aria-hidden="true"
         colors={SITE_FLUX_COLORS}
-        speed={0.16}
+        speed={0.14}
         scale={1.9}
-        turbulence={0.62}
-        fluidity={0.16}
-        rimWidth={0.12}
-        sharpness={2.8}
-        shimmer={1.25}
-        glow={0.95}
-        lineWidth={0.6}
+        turbulence={0.68}
+        fluidity={0.18}
+        rimWidth={0.28}
+        sharpness={1.8}
+        shimmer={0.58}
+        glow={2.1}
+        lineWidth={1.15}
         flowDirection="down"
-        opacity={0.38}
+        opacity={0.82}
         mouseInteraction
-        mouseStrength={0.62}
-        mouseRadius={0.28}
-        mouseDampening={0.2}
+        mouseStrength={0.78}
+        mouseRadius={0.3}
+        mouseDampening={0.18}
         clickSwirl
         intro
         lightMode
         transparent
-        dpr={0.78}
+        dpr={0.86}
       />
       <div className="site-atmosphere__aurora" />
       <div className="site-atmosphere__spotlight" />

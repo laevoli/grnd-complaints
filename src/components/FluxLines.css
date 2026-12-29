@@ -7,23 +7,98 @@
 
 .flux-lines-canvas {
   position: absolute;
+  z-index: 1;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
 }
 
+.flux-lines-fallback {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.56;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  animation: flux-fallback-drift 34s ease-in-out infinite alternate;
+}
+
+.flux-lines-fallback__line {
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-dasharray: 260 1500;
+  animation: flux-fallback-flow 34s linear infinite;
+}
+
+.flux-lines-fallback__line--lavender {
+  stroke: #806a99;
+  opacity: 0.72;
+  stroke-width: 2;
+}
+
+.flux-lines-fallback__line--sage {
+  stroke: #5c806e;
+  opacity: 0.6;
+  stroke-dasharray: 180 1440;
+  animation-duration: 39s;
+  animation-direction: reverse;
+}
+
+.flux-lines-fallback__line--blue {
+  stroke: #577990;
+  opacity: 0.58;
+  stroke-dasharray: 210 1380;
+  animation-duration: 44s;
+}
+
+.flux-lines-fallback__line--sand {
+  stroke: #a17b5f;
+  opacity: 0.56;
+  stroke-dasharray: 160 1320;
+  animation-duration: 37s;
+  animation-direction: reverse;
+}
+
+.flux-lines-container[data-flux-webgl="ready"] .flux-lines-fallback {
+  opacity: 0.32;
+}
+
 .site-atmosphere__flux {
   position: absolute;
   z-index: 1;
   inset: 0;
-  opacity: 0.48;
+  opacity: 0.7;
   pointer-events: none;
   mix-blend-mode: multiply;
 }
 
+@keyframes flux-fallback-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -1760; }
+}
+
+@keyframes flux-fallback-drift {
+  from { transform: translate3d(-0.6%, -0.4%, 0) scale(1); }
+  to { transform: translate3d(0.7%, 0.5%, 0) scale(1.018); }
+}
+
 @media (max-width: 640px) {
   .site-atmosphere__flux {
-    opacity: 0.34;
+    opacity: 0.54;
+  }
+
+  .flux-lines-fallback {
+    opacity: 0.48;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flux-lines-fallback,
+  .flux-lines-fallback__line {
+    animation: none !important;
   }
 }

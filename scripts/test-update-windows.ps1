@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [System.IO.Path]::GetTempPath() }
-$testRoot = Join-Path $tempRoot "admintrack-updater-smoke"
+$testRoot = Join-Path $tempRoot ("admintrack-updater-smoke-" + [guid]::NewGuid().ToString("N"))
 $origin = Join-Path $testRoot "origin.git"
 $seed = Join-Path $testRoot "seed"
 $project = Join-Path $testRoot "main-project"
@@ -12,9 +12,6 @@ $divergedProject = Join-Path $testRoot "diverged-project"
 $stagedProject = Join-Path $testRoot "staged-project"
 $updateBranch = "preview/updates"
 
-if (Test-Path $testRoot) {
-  Remove-Item -LiteralPath $testRoot -Recurse -Force
-}
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 New-Item -ItemType Directory -Path $seed | Out-Null
 
@@ -129,6 +126,7 @@ $initialPackage = @'
   "scripts": {
     "typecheck": "node smoke.js typecheck",
     "lint": "node smoke.js lint",
+    "test": "node smoke.js test",
     "dev": "node smoke.js dev"
   },
   "devDependencies": {
@@ -231,6 +229,7 @@ try {
   if (-not $trackedUpdater) { throw "The downloaded updater was not safely adopted by Git." }
   Assert-Contains $firstUpdate.Output "typecheck passed" "In-place update"
   Assert-Contains $firstUpdate.Output "lint passed" "In-place update"
+  Assert-Contains $firstUpdate.Output "test passed" "In-place update"
   Assert-Contains $firstUpdate.Output "dev passed" "In-place update"
   if (Test-Path (Join-Path $testRoot "grnd-complaints-latest")) {
     throw "The updater created a separate grnd-complaints-latest folder."
@@ -253,6 +252,7 @@ try {
     throw "The updater did not apply the subsequent update in place."
   }
   Assert-Contains $secondUpdate.Output "Installing locked npm dependencies in this project folder" "Dependency update"
+  Assert-Contains $secondUpdate.Output "test passed" "Subsequent update"
   Assert-Contains $secondUpdate.Output "dev passed" "Subsequent update"
 
   Write-Host "Testing that declining the tracked-file backup leaves the project unchanged..."

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { canWriteAccess, useAppAccess } from "@/components/AppAccessContext";
 import {
   CalendarDays,
   ChevronDown,
@@ -26,7 +27,6 @@ import {
   MetricCard,
   PageHeader,
   SectionCard,
-  selectClassName,
 } from "@/components/ui";
 
 type AdminWarning = {
@@ -38,19 +38,12 @@ type AdminWarning = {
   createdAt: string;
 };
 
-type AdminOption = {
-  id: number;
-  username: string;
-  level: number;
-};
-
 type WarningGroup = {
   playerName: string;
   items: AdminWarning[];
 };
 
 const WARNINGS_ENDPOINT = "/api/admin-warnings";
-const ADMINS_ENDPOINT = "/api/admins";
 
 async function readResponse<T>(response: Response, fallback: string): Promise<T> {
   const payload: unknown = await response.json().catch(() => null);
@@ -64,20 +57,11 @@ async function readResponse<T>(response: Response, fallback: string): Promise<T>
   return payload as T;
 }
 
-async function fetchPanelData() {
-  const [warningsResponse, adminsResponse] = await Promise.all([
-    fetch(WARNINGS_ENDPOINT),
-    fetch(ADMINS_ENDPOINT),
-  ]);
-  const [warningData, adminData] = await Promise.all([
-    readResponse<AdminWarning[]>(warningsResponse, "Не удалось загрузить предупреждения"),
-    readResponse<AdminOption[]>(adminsResponse, "Не удалось загрузить список администраторов"),
-  ]);
-
-  if (!Array.isArray(warningData) || !Array.isArray(adminData)) {
-    throw new Error("Сервер вернул данные в неожиданном формате");
-  }
-  return { warnings: warningData, admins: adminData };
+async function fetchWarnings() {
+  const response = await fetch(WARNINGS_ENDPOINT);
+  const warningData = await readResponse<AdminWarning[]>(response, "Не удалось загрузить предупреждения");
+  if (!Array.isArray(warningData)) throw new Error("Сервер вернул данные в неожиданном формате");
+  return warningData;
 }
 
 function errorMessage(cause: unknown, fallback: string) {
@@ -109,8 +93,9 @@ function warningCountTone(count: number): "blue" | "amber" | "red" {
 }
 
 export default function AdminWarningsPanel() {
+  const access = useAppAccess();
+  const canWrite = canWriteAccess(access);
   const [warnings, setWarnings] = useState<AdminWarning[]>([]);
-  const [admins, setAdmins] = useState<AdminOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -123,18 +108,14 @@ export default function AdminWarningsPanel() {
   const [playerName, setPlayerName] = useState("");
   const [reason, setReason] = useState("");
   const [complaintNumber, setComplaintNumber] = useState("");
-  const [issuedBy, setIssuedBy] = useState("");
-  const [customIssuer, setCustomIssuer] = useState("");
-  const [useCustomIssuer, setUseCustomIssuer] = useState(false);
 
   const loadData = useCallback(async () => {
     setRefreshing(true);
     setError("");
 
     try {
-      const data = await fetchPanelData();
-      setWarnings(data.warnings);
-      setAdmins(data.admins);
+      const data = await fetchWarnings();
+      setWarnings(data);
     } catch (cause) {
       setError(errorMessage(cause, "Не удалось загрузить данные"));
     } finally {
@@ -146,11 +127,8 @@ export default function AdminWarningsPanel() {
     let active = true;
     const loadInitialData = async () => {
       try {
-        const data = await fetchPanelData();
-        if (active) {
-          setWarnings(data.warnings);
-          setAdmins(data.admins);
-        }
+        const data = await fetchWarnings();
+        if (active) setWarnings(data);
       } catch (cause) {
         if (active) setError(errorMessage(cause, "Не удалось загрузить данные"));
       } finally {
@@ -188,8 +166,7 @@ export default function AdminWarningsPanel() {
   }, [warnings, query]);
 
   const totalLinkedComplaints = warnings.filter((warning) => Boolean(warning.complaintNumber)).length;
-  const finalIssuer = useCustomIssuer ? customIssuer.trim() : issuedBy.trim();
-  const canSave = Boolean(playerName.trim() && reason.trim() && finalIssuer);
+  const canSave = Boolean(playerName.trim() && reason.trim());
 
   const toggleExpand = (name: string) => {
     setExpandedPlayers((previous) => {
@@ -202,7 +179,7 @@ export default function AdminWarningsPanel() {
 
   async function handleAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSave) return;
+    if (!canWrite || !canSave) return;
 
     setSaving(true);
     setError("");
@@ -214,16 +191,12 @@ export default function AdminWarningsPanel() {
           playerName: playerName.trim(),
           reason: reason.trim(),
           complaintNumber: complaintNumber.trim() || null,
-          issuedBy: finalIssuer,
         }),
       });
       await readResponse<AdminWarning>(response, "Не удалось сохранить предупреждение");
       setPlayerName("");
       setReason("");
       setComplaintNumber("");
-      setIssuedBy("");
-      setCustomIssuer("");
-      setUseCustomIssuer(false);
       setShowForm(false);
       await loadData();
     } catch (cause) {
@@ -234,7 +207,7 @@ export default function AdminWarningsPanel() {
   }
 
   async function handleDelete(warning: AdminWarning) {
-    if (!window.confirm(`Удалить предупреждение для ${warning.playerName}?`)) return;
+    if (!canWrite || !window.confirm(`Удалить предупреждение для ${warning.playerName}?`)) return;
 
     setDeletingId(warning.id);
     setError("");
@@ -258,10 +231,10 @@ export default function AdminWarningsPanel() {
         description="История замечаний по работе администраторов с привязкой к жалобам"
         actions={(
           <>
-            <button type="button" onClick={() => setShowForm((open) => !open)} className={buttonPrimaryClassName}>
+            {canWrite && <button type="button" onClick={() => setShowForm((open) => !open)} className={buttonPrimaryClassName}>
               {showForm ? <X size={16} /> : <Plus size={16} />}
               {showForm ? "Скрыть форму" : "Добавить предупреждение"}
-            </button>
+            </button>}
             <button
               type="button"
               onClick={() => void loadData()}
@@ -284,10 +257,10 @@ export default function AdminWarningsPanel() {
         <MetricCard label="Администраторов с замечаниями" value={new Set(warnings.map((warning) => warning.playerName)).size} icon={UserCheck} tone="amber" />
       </div>
 
-      {showForm && (
+      {canWrite && showForm && (
         <SectionCard
           title="Новое предупреждение администратору"
-          description="Укажите администратора, причину и кто выдал замечание"
+          description="Укажите администратора и причину; автор будет записан автоматически по активной сессии"
           className="mb-5"
         >
           <form onSubmit={handleAdd} className="grid gap-4 md:grid-cols-2">
@@ -295,70 +268,23 @@ export default function AdminWarningsPanel() {
               Ник администратора *
               <input
                 required
+                maxLength={100}
                 value={playerName}
                 onChange={(event) => setPlayerName(event.target.value)}
                 className={`${inputClassName} mt-1.5`}
                 placeholder="Admin_Name"
               />
             </label>
-            <div>
-              <label
-                htmlFor={useCustomIssuer ? "admin-warning-custom-issuer" : "admin-warning-issued-by"}
-                className="text-xs font-medium text-slate-400"
-              >
-                Кто выдал *
-              </label>
-              {!useCustomIssuer ? (
-                <select
-                  id="admin-warning-issued-by"
-                  required
-                  value={issuedBy}
-                  onChange={(event) => {
-                    if (event.target.value === "__custom__") {
-                      setUseCustomIssuer(true);
-                      setIssuedBy("");
-                    } else {
-                      setIssuedBy(event.target.value);
-                    }
-                  }}
-                  className={`${selectClassName} mt-1.5`}
-                >
-                  <option value="">Выберите администратора…</option>
-                  {admins.map((admin) => (
-                    <option key={admin.id} value={admin.username}>
-                      {admin.username} (ур. {admin.level})
-                    </option>
-                  ))}
-                  <option value="__custom__">Ввести вручную…</option>
-                </select>
-              ) : (
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    id="admin-warning-custom-issuer"
-                    required
-                    autoFocus
-                    value={customIssuer}
-                    onChange={(event) => setCustomIssuer(event.target.value)}
-                    className={`${inputClassName} flex-1`}
-                    placeholder="Ник администратора"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUseCustomIssuer(false);
-                      setCustomIssuer("");
-                    }}
-                    className={buttonSecondaryClassName}
-                  >
-                    Список
-                  </button>
-                </div>
-              )}
+            <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/35 px-3 py-2.5 text-xs text-slate-400 md:col-span-2">
+              <span className="text-violet-300">Выдающий:</span>
+              <strong className="font-semibold text-slate-200">{access.username}</strong>
+              <span>· будет записан автоматически по активной сессии</span>
             </div>
             <label className="text-xs font-medium text-slate-400 md:col-span-2">
               Причина *
               <textarea
                 required
+                maxLength={2000}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 className={`${inputClassName} mt-1.5 min-h-24 resize-y`}
@@ -369,6 +295,7 @@ export default function AdminWarningsPanel() {
             <label className="text-xs font-medium text-slate-400 md:col-span-2">
               Номер жалобы (необязательно)
               <input
+                maxLength={64}
                 value={complaintNumber}
                 onChange={(event) => setComplaintNumber(event.target.value)}
                 className={`${inputClassName} mt-1.5`}
@@ -471,7 +398,7 @@ export default function AdminWarningsPanel() {
                             </div>
                             <p className="whitespace-pre-wrap break-words text-sm text-slate-300">{warning.reason}</p>
                           </div>
-                          <button
+                          {canWrite && <button
                             type="button"
                             onClick={() => void handleDelete(warning)}
                             disabled={deletingId !== null}
@@ -480,7 +407,7 @@ export default function AdminWarningsPanel() {
                             className="shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-rose-950/50 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {deletingId === warning.id ? <RefreshCw size={15} className="animate-spin" /> : <Trash2 size={15} />}
-                          </button>
+                          </button>}
                         </article>
                       ))}
                     </div>

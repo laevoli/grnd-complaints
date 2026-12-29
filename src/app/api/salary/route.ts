@@ -3,9 +3,18 @@ import { db } from "@/db";
 import { complaints, bonuses } from "@/db/schema";
 import { eq, and, gte, lte, sql } from "drizzle-orm";
 import { getCsvFixture } from "@/lib/csv-fixture";
+import { OPERATOR_ROLES, requireRoles } from "@/lib/api-auth";
+import { parseIsoDate } from "@/lib/http-security";
+
+function localDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
 function getWeekRange(dateStr?: string) {
-  const now = dateStr ? new Date(dateStr) : new Date();
+  const now = dateStr ? new Date(`${dateStr}T12:00:00`) : new Date();
   const day = now.getDay();
   const diff = day === 0 ? 6 : day - 1;
   const monday = new Date(now);
@@ -14,13 +23,16 @@ function getWeekRange(dateStr?: string) {
   const sunday = new Date(monday);
   sunday.setDate(monday.getDate() + 6);
   sunday.setHours(23, 59, 59, 999);
-  return { monday, sunday, weekKey: monday.toISOString().split("T")[0] };
+  return { monday, sunday, weekKey: localDateKey(monday) };
 }
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const weekParam = searchParams.get("week") || undefined;
+    if (weekParam && !parseIsoDate(weekParam)) {
+      return NextResponse.json({ error: "Неделя должна быть датой в формате ГГГГ-ММ-ДД" }, { status: 400 });
+    }
     const { monday, sunday, weekKey } = getWeekRange(weekParam);
     const fixture = await getCsvFixture();
     if (fixture) {
@@ -49,6 +61,9 @@ export async function GET(req: Request) {
         bonusDataAvailable: false,
       });
     }
+
+    const auth = await requireRoles(OPERATOR_ROLES);
+    if (!auth.ok) return auth.response;
 
     // Жалобы за неделю, сгруппированные по админу
     const weekComplaints = await db
@@ -107,7 +122,7 @@ export async function GET(req: Request) {
       sunday: sunday.toISOString(),
       data: salaryData,
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Не удалось загрузить расчёт выплат" }, { status: 500 });
   }
 }

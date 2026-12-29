@@ -35,11 +35,10 @@ if errorlevel 1 goto not_git_repo
 for /f "delims=" %%B in ('git -C "%PROJECT_DIR%" branch --show-current') do set "CURRENT_BRANCH=%%B"
 if not defined CURRENT_BRANCH goto detached_head
 
-rem Never let Git replace a tracked secrets file.
-for %%E in (.env .env.local .env.development .env.production .env.test .env.staging .env.development.local .env.production.local .env.test.local .env.staging.local) do (
-  git -C "%PROJECT_DIR%" ls-files --error-unmatch "%%E" >nul 2>&1
-  if not errorlevel 1 (
-    echo ERROR: %%E is tracked by Git. Nothing was changed.
+rem Never let Git replace a tracked environment file, regardless of its suffix or subfolder.
+for /f "delims=" %%E in ('git -C "%PROJECT_DIR%" ls-files -- .env ".env.*" ":(glob)**/.env*" 2^>nul') do (
+  if /i not "%%E"==".env.example" (
+    echo ERROR: %%E is a tracked environment file. Nothing was changed.
     goto stop_error
   )
 )
@@ -52,6 +51,12 @@ if errorlevel 1 goto no_remote_branch
 rem Require a fast-forward path from this checkout to the published update.
 git -C "%PROJECT_DIR%" merge-base --is-ancestor HEAD "origin/%ADMINTRACK_INSTALLER_BRANCH%"
 if errorlevel 1 goto branch_diverged
+
+rem An ignored/untracked page inside an API route survives Git branch switching and breaks Next.js routing.
+if exist "%PROJECT_DIR%\src\app\api\auth\register\page.tsx" (
+  git -C "%PROJECT_DIR%" ls-files --error-unmatch "src/app/api/auth/register/page.tsx" >nul 2>&1
+  if errorlevel 1 goto misplaced_register_page
+)
 
 rem Check local-file collisions before backing up/restoring tracked files.
 set "MATCHING_UPDATER="
@@ -136,6 +141,11 @@ if errorlevel 1 goto checks_failed
 echo.
 echo Running lint...
 call npm run lint
+if errorlevel 1 goto checks_failed
+
+echo.
+echo Running security and behavior tests...
+call npm test
 if errorlevel 1 goto checks_failed
 
 echo.
@@ -257,6 +267,10 @@ goto stop_error
 :branch_diverged
 echo ERROR: This folder has commits not included in the update branch.
 echo No branch switch or reset was attempted; your project was left in place.
+goto stop_error
+:misplaced_register_page
+echo ERROR: Found src\app\api\auth\register\page.tsx beside the registration API route.
+echo The user-facing page belongs at src\app\register\page.tsx. Back up and move this local API-folder page before updating.
 goto stop_error
 :local_file_conflict
 echo ERROR: A local file would be overwritten or the downloaded updater does not match the update branch.

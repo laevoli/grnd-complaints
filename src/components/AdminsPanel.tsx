@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { canWriteAccess, useAppAccess } from "@/components/AppAccessContext";
+import { safeHttpsUrl } from "@/lib/input-validation";
 import { BookOpenCheck, CalendarDays, Check, Pencil, Plane, Plus, Search, ShieldCheck, Star, Trash2, Users, X } from "lucide-react";
 import {
   Badge,
@@ -38,7 +40,20 @@ function formatDiscordLabel(discordTag?: string | null) {
   return tag.startsWith("@") ? tag : `@${tag}`;
 }
 
+function safePhotoUrl(value?: string | null) {
+  const validated = safeHttpsUrl(value, 2048);
+  return validated || null;
+}
+
+function AdminAvatar({ admin }: { admin: Admin }) {
+  const photoUrl = safePhotoUrl(admin.photoUrl);
+  return photoUrl
+    ? <div role="img" aria-label={`Фото ${admin.username}`} className="h-12 w-12 shrink-0 rounded-xl border border-slate-700 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }} />
+    : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600/30 to-indigo-500/20 text-sm font-bold text-violet-100">{initials(admin.username)}</div>;
+}
+
 export default function AdminsPanel() {
+  const canWrite = canWriteAccess(useAppAccess());
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -151,9 +166,15 @@ export default function AdminsPanel() {
   }
 
   async function removeAdmin(admin: Admin) {
-    if (!window.confirm(`Удалить администратора ${admin.username}?`)) return;
-    const response = await fetch(`/api/admins/${admin.id}`, { method: "DELETE" });
-    if (response.ok) await loadAdmins();
+    if (!window.confirm(`Удалить администратора ${admin.username}? Исторические жалобы останутся в базе.`)) return;
+    try {
+      const response = await fetch(`/api/admins/${admin.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось удалить администратора");
+      await loadAdmins();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Ошибка удаления");
+    }
   }
 
   return (
@@ -163,7 +184,7 @@ export default function AdminsPanel() {
         eyebrow="Состав команды"
         title="Администраторы"
         description="Уровни, статусы и данные сотрудников"
-        actions={<button onClick={openCreate} className={buttonPrimaryClassName}><Plus size={16} />Добавить администратора</button>}
+        actions={canWrite ? <button onClick={openCreate} className={buttonPrimaryClassName}><Plus size={16} />Добавить администратора</button> : undefined}
       />
       {error && <ErrorNotice message={error} />}
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
@@ -197,17 +218,17 @@ export default function AdminsPanel() {
               <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-indigo-500" />
               <div className="flex items-start justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  {admin.photoUrl ? <div role="img" aria-label={`Фото ${admin.username}`} className="h-12 w-12 shrink-0 rounded-xl border border-slate-700 bg-cover bg-center" style={{ backgroundImage: `url("${admin.photoUrl}")` }} /> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600/30 to-indigo-500/20 text-sm font-bold text-violet-100">{initials(admin.username)}</div>}
+                  <AdminAvatar admin={admin} />
                   <div className="min-w-0">
                     <h3 className="truncate font-semibold text-white">{admin.username}</h3>
                     <p className="mt-1 text-xs text-slate-500">Уровень {admin.level}</p>
                     {admin.discordTag?.trim() && <p className="mt-1 truncate text-[11px] text-indigo-300">Discord: {formatDiscordLabel(admin.discordTag)}</p>}
                   </div>
                 </div>
-                <div className="flex gap-1">
-                  <button title="Редактировать" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-800 hover:text-white" onClick={() => openEdit(admin)}><Pencil size={15} className="mx-auto" /></button>
-                  <button title="Удалить" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-rose-950/60 hover:text-rose-300" onClick={() => void removeAdmin(admin)}><Trash2 size={15} className="mx-auto" /></button>
-                </div>
+                {canWrite && <div className="flex gap-1">
+                  <button type="button" title="Редактировать" aria-label={`Редактировать ${admin.username}`} className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-800 hover:text-white" onClick={() => openEdit(admin)}><Pencil size={15} className="mx-auto" /></button>
+                  <button type="button" title="Удалить" aria-label={`Удалить ${admin.username}`} className="h-8 w-8 rounded-lg text-slate-500 hover:bg-rose-950/60 hover:text-rose-300" onClick={() => void removeAdmin(admin)}><Trash2 size={15} className="mx-auto" /></button>
+                </div>}
               </div>
               <div className="mt-3 flex items-center gap-1 text-amber-300">{Array.from({ length: admin.level === 6 ? 6 : 5 }, (_, i) => <Star key={i} size={13} fill={i < admin.level ? "currentColor" : "none"} className={i < admin.level ? "" : "text-slate-700"} />)}<span className="ml-1 text-[11px] text-slate-500">{admin.level}/{admin.level === 6 ? 6 : 5}</span></div>
               <div className="mt-4 flex flex-wrap gap-2">
@@ -215,24 +236,24 @@ export default function AdminsPanel() {
                 <Badge tone={admin.instructionPassed ? "blue" : "gray"}>{admin.instructionPassed ? <><Check size={12} />Инструктаж пройден</> : <><BookOpenCheck size={12} />Инструктаж</>}</Badge>
               </div>
               {admin.onVacation && <div className="mt-3 flex items-center gap-1.5 text-[11px] text-slate-500"><CalendarDays size={13} />{formatDateTime(admin.vacationStart, true)} — {formatDateTime(admin.vacationEnd, true)}</div>}
-              <div className="mt-4 flex gap-2 border-t border-slate-800 pt-3">
-                <button className={buttonSecondaryClassName + " flex-1 !px-2 !py-2 text-xs"} onClick={() => void updateAdmin(admin, { onVacation: !admin.onVacation })}><Plane size={14} />{admin.onVacation ? "Снять отпуск" : "В отпуск"}</button>
-                <button className={buttonSecondaryClassName + " flex-1 !px-2 !py-2 text-xs"} onClick={() => void updateAdmin(admin, { instructionPassed: !admin.instructionPassed })}><BookOpenCheck size={14} />Инструктаж</button>
-              </div>
+              {canWrite && <div className="mt-4 flex gap-2 border-t border-slate-800 pt-3">
+                <button type="button" className={buttonSecondaryClassName + " flex-1 !px-2 !py-2 text-xs"} onClick={() => void updateAdmin(admin, { onVacation: !admin.onVacation })}><Plane size={14} />{admin.onVacation ? "Снять отпуск" : "В отпуск"}</button>
+                <button type="button" className={buttonSecondaryClassName + " flex-1 !px-2 !py-2 text-xs"} onClick={() => void updateAdmin(admin, { instructionPassed: !admin.instructionPassed })}><BookOpenCheck size={14} />Инструктаж</button>
+              </div>}
             </SectionCard>
           ))}
         </div>
       )}
 
-      {modalOpen && (
+      {canWrite && modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}>
           <form onSubmit={saveAdmin} className="glass-surface w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl">
             <div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-violet-300">Команда</p><h3 className="mt-1 text-xl font-bold text-white">{editing ? "Редактировать администратора" : "Новый администратор"}</h3></div><button type="button" onClick={() => setModalOpen(false)} className="text-slate-500 hover:text-white"><X size={19} /></button></div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="text-xs font-medium text-slate-400">Никнейм<input required value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="Derek_Gold" /></label>
+              <label className="text-xs font-medium text-slate-400">Никнейм<input required maxLength={64} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="Derek_Gold" /></label>
               <label className="text-xs font-medium text-slate-400">Уровень<select value={form.level} onChange={(e) => setForm({ ...form, level: Number(e.target.value) })} className={`${inputClassName} mt-1.5`}>{[1,2,3,4,5,6].map((level) => <option key={level} value={level}>Уровень {level}</option>)}</select></label>
-              <label className="text-xs font-medium text-slate-400">Discord Tag / ID<input value={form.discordTag ?? ""} onChange={(e) => setForm({ ...form, discordTag: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="@tag или Discord ID" /></label>
-              <label className="text-xs font-medium text-slate-400 sm:col-span-2">Фото URL<input value={form.photoUrl ?? ""} onChange={(e) => setForm({ ...form, photoUrl: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="https://..." /></label>
+              <label className="text-xs font-medium text-slate-400">Discord Tag / ID<input maxLength={64} value={form.discordTag ?? ""} onChange={(e) => setForm({ ...form, discordTag: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="@tag или Discord ID" /></label>
+              <label className="text-xs font-medium text-slate-400 sm:col-span-2">Фото URL<input type="url" maxLength={2048} value={form.photoUrl ?? ""} onChange={(e) => setForm({ ...form, photoUrl: e.target.value })} className={`${inputClassName} mt-1.5`} placeholder="https://..." /></label>
               <label className="text-xs font-medium text-slate-400">Начало отпуска<input type="date" value={form.vacationStart ?? ""} onChange={(e) => setForm({ ...form, vacationStart: e.target.value })} className={`${inputClassName} mt-1.5`} /></label>
               <label className="text-xs font-medium text-slate-400">Конец отпуска<input type="date" value={form.vacationEnd ?? ""} onChange={(e) => setForm({ ...form, vacationEnd: e.target.value })} className={`${inputClassName} mt-1.5`} /></label>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { canManageAccess, useAppAccess } from "@/components/AppAccessContext";
 import { Award, CalendarDays, Check, ChevronLeft, ChevronRight, CircleDollarSign, Coins, Download, Star, TrendingUp, Wallet, X } from "lucide-react";
 import {
   Badge,
@@ -43,11 +44,11 @@ function mondayKey(date = new Date()) {
 }
 
 export default function SalaryPanel() {
+  const canManageBonuses = canManageAccess(useAppAccess());
   const [week, setWeek] = useState(mondayKey());
   const [salary, setSalary] = useState<SalaryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [isOwner, setIsOwner] = useState(false);
   const [pendingBonus, setPendingBonus] = useState<PendingBonus | null>(null);
   const [savingBonus, setSavingBonus] = useState(false);
 
@@ -65,19 +66,6 @@ export default function SalaryPanel() {
       setLoading(false);
     }
   }
-
-  useEffect(() => {
-    let active = true;
-    fetch("/api/auth/me")
-      .then((response) => response.json())
-      .then((data) => {
-        if (active) setIsOwner(data.user?.role === "owner");
-      })
-      .catch(() => {
-        if (active) setIsOwner(false);
-      });
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -115,6 +103,7 @@ export default function SalaryPanel() {
   }
 
   async function awardBonus(target: PendingBonus) {
+    if (!canManageBonuses) return;
     setSavingBonus(true);
     try {
       const response = await fetch("/api/bonuses", {
@@ -134,7 +123,7 @@ export default function SalaryPanel() {
   }
 
   async function removeBonus(id: number) {
-    if (!window.confirm("Снять этот бонус?")) return;
+    if (!canManageBonuses || !window.confirm("Снять этот бонус?")) return;
     try {
       const response = await fetch("/api/bonuses", {
         method: "DELETE",
@@ -197,7 +186,7 @@ export default function SalaryPanel() {
             <MetricCard label="Администраторы" value={salary?.data.length ?? 0} detail="с начислениями за период" icon={TrendingUp} tone="green" />
           </div>
           {salary?.bonusDataAvailable === false && <div className="mb-5 rounded-xl border border-amber-700/50 bg-amber-950/25 px-4 py-3 text-sm text-amber-200">Файл с бонусами не был передан: здесь показана только базовая часть выплат по жалобам.</div>}
-          {isOwner && salary?.bonusDataAvailable !== false && (
+          {canManageBonuses && salary?.bonusDataAvailable !== false && (
             <div className="mb-5 grid gap-3 md:grid-cols-2">
               {([
                 { type: "norm_first", label: "Первым выполнил норму", amount: 100, icon: Award },
@@ -219,7 +208,7 @@ export default function SalaryPanel() {
             {!salary?.data.length ? <EmptyState title="Нет начислений за эту неделю" description="После закрытия жалоб начисления появятся в этом списке." icon={Wallet} /> : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[840px]">
-                  <thead><tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Администратор</th><th className="px-3 py-3 text-right">Жалобы</th><th className="px-3 py-3 text-right">База</th><th className="px-3 py-3">Бонусы</th><th className="px-3 py-3 text-right">К выплате</th>{isOwner && salary?.bonusDataAvailable !== false && <th className="px-3 py-3 text-right">Назначить бонус</th>}</tr></thead>
+                  <thead><tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Администратор</th><th className="px-3 py-3 text-right">Жалобы</th><th className="px-3 py-3 text-right">База</th><th className="px-3 py-3">Бонусы</th><th className="px-3 py-3 text-right">К выплате</th>{canManageBonuses && salary?.bonusDataAvailable !== false && <th className="px-3 py-3 text-right">Назначить бонус</th>}</tr></thead>
                   <tbody>
                     {salary.data.map((row) => (
                       <tr key={row.admin} className="border-b border-slate-800/70 last:border-0 hover:bg-slate-800/25">
@@ -228,11 +217,11 @@ export default function SalaryPanel() {
                         <td className="px-3 py-4 text-right text-slate-300">{formatMoney(row.base)}</td>
                         <td className="px-3 py-4">{row.bonuses.length ? <div className="flex flex-wrap gap-1.5">{row.bonuses.map((bonus) => <Badge key={bonus.id} tone="amber">{bonus.type === "norm_first" ? "Норма" : "Активность"} +{formatMoney(bonus.amount)}</Badge>)}</div> : <span className="text-xs text-slate-600">—</span>}</td>
                         <td className="px-3 py-4 text-right text-base font-bold text-emerald-300">{formatMoney(row.total)}</td>
-                        {isOwner && salary?.bonusDataAvailable !== false && <td className="px-3 py-4"><div className="flex justify-end gap-1"><button title="Бонус за первую норму" onClick={() => setPendingBonus({ admin: row.admin, type: "norm_first" })} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-semibold text-slate-400 hover:border-amber-500/40 hover:text-amber-200">Норма +100</button><button title="Бонус за активность" onClick={() => setPendingBonus({ admin: row.admin, type: "most_active" })} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-semibold text-slate-400 hover:border-violet-500/40 hover:text-violet-200">Топ +150</button></div></td>}
+                        {canManageBonuses && salary?.bonusDataAvailable !== false && <td className="px-3 py-4"><div className="flex justify-end gap-1"><button title="Бонус за первую норму" onClick={() => setPendingBonus({ admin: row.admin, type: "norm_first" })} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-semibold text-slate-400 hover:border-amber-500/40 hover:text-amber-200">Норма +100</button><button title="Бонус за активность" onClick={() => setPendingBonus({ admin: row.admin, type: "most_active" })} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[10px] font-semibold text-slate-400 hover:border-violet-500/40 hover:text-violet-200">Топ +150</button></div></td>}
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot><tr className="border-t border-slate-700"><td className="px-3 py-4 font-semibold text-white">Итого</td><td className="px-3 py-4 text-right font-semibold text-white">{totals.complaints}</td><td className="px-3 py-4 text-right font-semibold text-white">{formatMoney(totals.base)}</td><td className="px-3 py-4 text-xs text-slate-500">включены в итог</td><td className="px-3 py-4 text-right text-lg font-bold text-emerald-300">{formatMoney(totals.total)}</td>{isOwner && salary?.bonusDataAvailable !== false && <td />}</tr></tfoot>
+                  <tfoot><tr className="border-t border-slate-700"><td className="px-3 py-4 font-semibold text-white">Итого</td><td className="px-3 py-4 text-right font-semibold text-white">{totals.complaints}</td><td className="px-3 py-4 text-right font-semibold text-white">{formatMoney(totals.base)}</td><td className="px-3 py-4 text-xs text-slate-500">включены в итог</td><td className="px-3 py-4 text-right text-lg font-bold text-emerald-300">{formatMoney(totals.total)}</td>{canManageBonuses && salary?.bonusDataAvailable !== false && <td />}</tr></tfoot>
                 </table>
               </div>
             )}

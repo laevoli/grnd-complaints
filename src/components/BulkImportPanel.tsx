@@ -86,6 +86,7 @@ export default function BulkImportPanel() {
         <SectionCard title="Данные жалоб" description="Каждое поле — на отдельной строке; блоки можно разделять пустой строкой" action={<button type="button" onClick={() => { setText(template); setError(""); setResult(null); }} className={buttonSecondaryClassName + " !px-3 !py-2 text-xs"}><ClipboardPaste size={14} />Вставить шаблон</button>}>
           <form onSubmit={submitImport}>
             <textarea
+              maxLength={500000}
               value={text}
               onChange={(event) => { setText(event.target.value); setResult(null); }}
               className="min-h-[320px] w-full resize-y rounded-xl border border-slate-700 bg-slate-950/80 p-4 font-mono text-sm leading-7 text-slate-200 outline-none transition placeholder:text-slate-600 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"

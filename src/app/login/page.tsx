@@ -53,16 +53,20 @@ export default function LoginPage() {
           className="glass-surface bg-gray-900/80 backdrop-blur border border-gray-800 rounded-2xl p-8 shadow-2xl space-y-5"
         >
           <div>
-            <label className="text-xs text-gray-400 mb-2 block uppercase tracking-wide font-semibold">
+            <label htmlFor="login-username" className="text-xs text-gray-400 mb-2 block uppercase tracking-wide font-semibold">
               Логин
             </label>
             <div className="relative">
               <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
               <input
+                id="login-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Maxim_Bulkin"
+                placeholder="Ваш логин"
+                autoComplete="username"
+                maxLength={64}
+                required
                 autoFocus
                 className="w-full bg-gray-800/80 border border-gray-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
               />
@@ -70,16 +74,20 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="text-xs text-gray-400 mb-2 block uppercase tracking-wide font-semibold">
+            <label htmlFor="login-password" className="text-xs text-gray-400 mb-2 block uppercase tracking-wide font-semibold">
               Пароль
             </label>
             <div className="relative">
               <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Пароль"
+                autoComplete="current-password"
+                maxLength={128}
+                required
                 className="w-full bg-gray-800/80 border border-gray-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
               />
             </div>

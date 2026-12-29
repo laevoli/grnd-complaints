@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { admins } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth";
+import { OWNER_ROLES, requireRoles } from "@/lib/api-auth";
+import { readJsonObject } from "@/lib/http-security";
 
 type SyncMode = "merge" | "replace";
 type SyncEntry = { username: string; level: number };
@@ -25,10 +26,18 @@ function parseList(input: string) {
       return;
     }
 
-    const username = match[1].trim();
+    const username = match[1].trim().normalize("NFC");
     const level = Number(match[2]);
-    const normalizedName = username.toLowerCase();
-    if (!username || username.length > 100 || !Number.isSafeInteger(level) || level < 1 || seenNames.has(normalizedName)) {
+    const normalizedName = username.normalize("NFKC").toLocaleLowerCase("en-US");
+    if (
+      !username
+      || username.length > 64
+      || /[\u0000-\u001f\u007f]/u.test(username)
+      || !Number.isSafeInteger(level)
+      || level < 1
+      || level > 6
+      || seenNames.has(normalizedName)
+    ) {
       invalidLines.push(index + 1);
       return;
     }
@@ -40,26 +49,13 @@ function parseList(input: string) {
   return { entries, invalidLines };
 }
 
-export async function POST(req: NextRequest) {
-  const currentUser = await getCurrentUser();
-  if (!currentUser || !currentUser.isActive) {
-    return NextResponse.json({ error: "Необходима активная учётная запись" }, { status: 401 });
-  }
-  if (currentUser.role !== "owner") {
-    return NextResponse.json({ error: "Синхронизировать состав может только владелец" }, { status: 403 });
-  }
+export async function POST(req: Request) {
+  const auth = await requireRoles(OWNER_ROLES);
+  if (!auth.ok) return auth.response;
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Ожидается JSON-запрос" }, { status: 400 });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return NextResponse.json({ error: "Неверный формат запроса" }, { status: 400 });
-  }
-
-  const payload = body as { text?: unknown; mode?: unknown };
+  const parsedBody = await readJsonObject(req, 400 * 1024);
+  if (!parsedBody.ok) return parsedBody.response;
+  const payload = parsedBody.value;
   if (typeof payload.text !== "string" || !payload.text.trim()) {
     return NextResponse.json({ error: "Вставьте список администраторов" }, { status: 400 });
   }
@@ -75,7 +71,7 @@ export async function POST(req: NextRequest) {
   const { entries, invalidLines } = parseList(payload.text);
   if (invalidLines.length > 0) {
     return NextResponse.json({
-      error: `Проверьте строки ${invalidLines.join(", ")}: укажите никнейм и положительный уровень через пробел или символ |. База не изменена.`,
+      error: `Проверьте строки ${invalidLines.slice(0, 100).join(", ")}${invalidLines.length > 100 ? " и другие" : ""}: укажите никнейм и уровень от 1 до 6. База не изменена.`,
       invalidLines,
     }, { status: 400 });
   }
@@ -88,16 +84,17 @@ export async function POST(req: NextRequest) {
 
   try {
     const result = await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(170113, 0)`);
       const existing = await tx.select().from(admins);
-      const existingByName = new Map(existing.map((admin) => [admin.username, admin]));
-      const incomingNames = new Set(entries.map((entry) => entry.username));
+      const existingByName = new Map(existing.map((admin) => [admin.username.normalize("NFKC").toLocaleLowerCase("en-US"), admin]));
+      const incomingNames = new Set(entries.map((entry) => entry.username.normalize("NFKC").toLocaleLowerCase("en-US")));
       const added: string[] = [];
       const updated: string[] = [];
       const removed: string[] = [];
 
       if (mode === "replace") {
         for (const admin of existing) {
-          if (!incomingNames.has(admin.username)) {
+          if (!incomingNames.has(admin.username.normalize("NFKC").toLocaleLowerCase("en-US"))) {
             await tx.delete(admins).where(eq(admins.id, admin.id));
             removed.push(admin.username);
           }
@@ -105,11 +102,11 @@ export async function POST(req: NextRequest) {
       }
 
       for (const entry of entries) {
-        const previous = existingByName.get(entry.username);
+        const previous = existingByName.get(entry.username.normalize("NFKC").toLocaleLowerCase("en-US"));
         if (previous) {
           if (previous.level !== entry.level) {
             await tx.update(admins).set({ level: entry.level }).where(eq(admins.id, previous.id));
-            updated.push(`${entry.username} (${previous.level} → ${entry.level})`);
+            updated.push(`${previous.username} (${previous.level} → ${entry.level})`);
           }
         } else {
           await tx.insert(admins).values({
@@ -126,8 +123,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(result);
-  } catch (error) {
-    console.error("Admin roster sync failed:", error);
-    return NextResponse.json({ error: "Не удалось синхронизировать состав. Проверьте журнал сервера." }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Не удалось синхронизировать состав. База данных не подтверждает результат." }, { status: 503 });
   }
 }

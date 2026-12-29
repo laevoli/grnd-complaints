@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { canWriteAccess, useAppAccess } from "@/components/AppAccessContext";
 import { ChevronLeft, ChevronRight, FileText, Search, Trash2 } from "lucide-react";
 import {
   Badge,
@@ -39,6 +40,7 @@ function formatDuration(submittedAt: string, closedAt: string) {
 }
 
 export default function ComplaintsPanel() {
+  const canWrite = canWriteAccess(useAppAccess());
   const [items, setItems] = useState<Complaint[]>([]);
   const [query, setQuery] = useState("");
   const [server, setServer] = useState("all");
@@ -95,14 +97,21 @@ export default function ComplaintsPanel() {
   }), [items, query, server, processor]);
   const pageSize = 25;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const pageStart = filtered.length ? (currentPage - 1) * pageSize + 1 : 0;
-  const pageEnd = Math.min(currentPage * pageSize, filtered.length);
+  const visiblePage = Math.min(currentPage, pageCount);
+  const pageRows = filtered.slice((visiblePage - 1) * pageSize, visiblePage * pageSize);
+  const pageStart = filtered.length ? (visiblePage - 1) * pageSize + 1 : 0;
+  const pageEnd = Math.min(visiblePage * pageSize, filtered.length);
 
   async function removeComplaint(item: Complaint) {
-    if (!window.confirm(`Удалить жалобу №${item.complaintNumber}?`)) return;
-    const response = await fetch("/api/complaints", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id }) });
-    if (response.ok) await loadComplaints();
+    if (!canWrite || !window.confirm(`Удалить жалобу №${item.complaintNumber}?`)) return;
+    try {
+      const response = await fetch("/api/complaints", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Не удалось удалить жалобу");
+      await loadComplaints();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Ошибка удаления");
+    }
   }
 
   return (
@@ -121,7 +130,7 @@ export default function ComplaintsPanel() {
         {loading ? <LoadingState /> : filtered.length === 0 ? <EmptyState title="Жалобы не найдены" description={items.length ? "Измените параметры поиска." : "Загрузите первую жалобу, чтобы она появилась в журнале."} icon={FileText} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1020px]">
-              <thead><tr className="border-b border-slate-800 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Жалоба</th><th className="px-3 py-3">Участники</th><th className="px-3 py-3">Обработал</th><th className="px-3 py-3">Подана</th><th className="px-3 py-3">Закрыта</th><th className="px-3 py-3">Время</th><th className="px-3 py-3">Сервер</th><th className="px-3 py-3"></th></tr></thead>
+              <thead><tr className="border-b border-slate-800 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Жалоба</th><th className="px-3 py-3">Участники</th><th className="px-3 py-3">Обработал</th><th className="px-3 py-3">Подана</th><th className="px-3 py-3">Закрыта</th><th className="px-3 py-3">Время</th><th className="px-3 py-3">Сервер</th>{canWrite && <th className="px-3 py-3"><span className="sr-only">Действия</span></th>}</tr></thead>
               <tbody>
                 {pageRows.map((item) => (
                   <tr key={item.id} className="border-b border-slate-800/70 last:border-0 hover:bg-slate-800/25">
@@ -132,7 +141,7 @@ export default function ComplaintsPanel() {
                     <td className="px-3 py-4 text-xs text-slate-400">{formatDateTime(item.closedAt)}</td>
                     <td className="px-3 py-4"><Badge tone="blue">{formatDuration(item.submittedAt, item.closedAt)}</Badge></td>
                     <td className="px-3 py-4"><Badge tone="gray">#{item.server}</Badge></td>
-                    <td className="px-3 py-4 text-right"><button title="Удалить запись" onClick={() => void removeComplaint(item)} className="rounded-lg p-2 text-slate-600 transition hover:bg-rose-950/50 hover:text-rose-300"><Trash2 size={15} /></button></td>
+                    {canWrite && <td className="px-3 py-4 text-right"><button type="button" title="Удалить запись" aria-label={`Удалить жалобу №${item.complaintNumber}`} onClick={() => void removeComplaint(item)} className="rounded-lg p-2 text-slate-600 transition hover:bg-rose-950/50 hover:text-rose-300"><Trash2 size={15} /></button></td>}
                   </tr>
                 ))}
               </tbody>
@@ -142,9 +151,9 @@ export default function ComplaintsPanel() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4 text-xs text-slate-500">
           <span>Показаны {pageStart}–{pageEnd} из {filtered.length} · всего {items.length}</span>
           <div className="flex items-center gap-2">
-            <span>Страница {currentPage} из {pageCount}</span>
-            <button aria-label="Предыдущая страница" disabled={currentPage <= 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:bg-slate-800 disabled:opacity-40"><ChevronLeft size={15} /></button>
-            <button aria-label="Следующая страница" disabled={currentPage >= pageCount} onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))} className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:bg-slate-800 disabled:opacity-40"><ChevronRight size={15} /></button>
+            <span>Страница {visiblePage} из {pageCount}</span>
+            <button aria-label="Предыдущая страница" disabled={visiblePage <= 1} onClick={() => setCurrentPage(Math.max(1, visiblePage - 1))} className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:bg-slate-800 disabled:opacity-40"><ChevronLeft size={15} /></button>
+            <button aria-label="Следующая страница" disabled={visiblePage >= pageCount} onClick={() => setCurrentPage(Math.min(pageCount, visiblePage + 1))} className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:bg-slate-800 disabled:opacity-40"><ChevronRight size={15} /></button>
           </div>
         </div>
       </SectionCard>

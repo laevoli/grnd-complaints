@@ -84,6 +84,9 @@ export default function RegisterPage() {
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
                 placeholder="Ваш логин"
+                minLength={3}
+                maxLength={64}
+                autoComplete="username"
                 required
               />
             </div>
@@ -92,10 +95,13 @@ export default function RegisterPage() {
               <label className="block text-sm font-medium text-gray-300 mb-1">Пароль</label>
               <input
                 type="password"
+                minLength={12}
+                maxLength={128}
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
-                placeholder="Минимум 6 символов"
+                placeholder="Минимум 12 символов"
                 required
               />
             </div>
@@ -106,6 +112,8 @@ export default function RegisterPage() {
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
+                maxLength={128}
+                autoComplete="new-password"
                 className="w-full px-4 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
                 placeholder="Повторите пароль"
                 required

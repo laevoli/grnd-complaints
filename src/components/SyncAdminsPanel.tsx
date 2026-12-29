@@ -35,7 +35,7 @@ export default function SyncAdminsPanel() {
       if (match) {
         const username = match[1].trim();
         const level = parseInt(match[2], 10);
-        result.push({ username, level, ok: Number.isSafeInteger(level) && level > 0 });
+        result.push({ username, level, ok: username.length <= 64 && Number.isSafeInteger(level) && level >= 1 && level <= 6 });
       } else {
         // try just showing the line as unrecognized
         result.push({ username: line, level: 0, ok: false });
@@ -76,6 +76,7 @@ export default function SyncAdminsPanel() {
     3: "bg-blue-800/60 text-blue-300",
     4: "bg-purple-800/60 text-purple-300",
     5: "bg-yellow-800/60 text-yellow-300",
+    6: "bg-amber-800/60 text-amber-200",
   };
   return (
     <div className="space-y-6 fade-in">
@@ -162,13 +163,14 @@ export default function SyncAdminsPanel() {
             </button>
           </div>
           <textarea
+            maxLength={100000}
             value={text}
             onChange={(e) => { setText(e.target.value); setResult(null); setError(null); }}
             rows={14}
             placeholder={`Leo_Cristal 4\nJimmy_Doronov 4\nNastylka_Legenda 4\nSlipki_Well 3\nUwu_Dojo 3\n...`}
             className="w-full bg-gray-900 border border-gray-700 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 font-mono focus:outline-none focus:border-purple-500 resize-y leading-relaxed"
           />
-          {invalidCount > 0 && <p className="mt-2 text-xs text-red-400">Исправьте строки, отмеченные крестиком: укажите никнейм и положительный целочисленный уровень.</p>}
+          {invalidCount > 0 && <p className="mt-2 text-xs text-red-400">Исправьте строки, отмеченные крестиком: никнейм до 64 символов и целый уровень от 1 до 6.</p>}
         </div>
         {/* Live preview */}
         <div>

@@ -4,11 +4,15 @@ import { complaints, admins } from "@/db/schema";
 import { gte, count } from "drizzle-orm";
 import { startOfDay, startOfWeek, startOfMonth } from "date-fns";
 import { getCsvFixture } from "@/lib/csv-fixture";
+import { requireUser } from "@/lib/api-auth";
 
 export async function GET() {
   try {
     const fixture = await getCsvFixture();
     if (fixture) return NextResponse.json(fixture.stats);
+
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
     const now = new Date();
     const dayStart = startOfDay(now);
@@ -107,7 +111,7 @@ export async function GET() {
     });
 
     return NextResponse.json({ admins: result, unassigned });
-  } catch (e) {
-    return NextResponse.json({ error: String(e) }, { status: 500 });
+  } catch {
+    return NextResponse.json({ error: "Не удалось загрузить статистику" }, { status: 500 });
   }
 }

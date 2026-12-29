@@ -1,16 +1,43 @@
 import { NextResponse, NextRequest } from "next/server";
 import { isReadOnlyMode } from "@/lib/runtime-mode";
+import { verifySessionToken } from "@/lib/jwt-session";
 
-export function middleware(req: NextRequest) {
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function isSameOriginMutation(req: NextRequest) {
+  if (!MUTATING_METHODS.has(req.method)) return true;
+
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if (fetchSite === "cross-site") return false;
+
+  const origin = req.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === req.nextUrl.origin;
+  } catch {
+    return false;
+  }
+}
+
+export async function middleware(req: NextRequest) {
   const token = req.cookies.get("auth_token")?.value;
+  const session = token ? await verifySessionToken(token) : null;
+  const isAuthenticated = session !== null;
   const { pathname } = req.nextUrl;
   const csvFixtureMode = process.env.NODE_ENV === "development" && Boolean(process.env.ADMINTRACK_CSV_FIXTURE_PATH);
   const isPublicStaticAsset =
     !pathname.startsWith("/api/") && /\.(?:avif|css|gif|ico|jpe?g|js|map|png|svg|webp|woff2?|ttf|otf)$/i.test(pathname);
 
+  if (!isSameOriginMutation(req)) {
+    return NextResponse.json({ error: "Запросы с другого сайта запрещены" }, { status: 403 });
+  }
   if (isPublicStaticAsset) return NextResponse.next();
 
   if (csvFixtureMode) {
+    if (pathname === "/login" || pathname === "/register") {
+      return NextResponse.redirect(new URL("/", req.url));
+    }
+
     const fixtureReadPaths = new Set([
       "/api/auth/me",
       "/api/stats",
@@ -40,20 +67,17 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  // Публичные пути
-  const publicPaths = ["/login", "/register", "/api/auth/login", "/api/auth/register"];
+  const isLoginPage = pathname === "/login" || pathname === "/register";
+  const isPublicAuthApi = pathname === "/api/auth/login" || pathname === "/api/auth/register";
 
-  if (publicPaths.some((p) => pathname.startsWith(p))) {
-    if (token && (pathname === "/login" || pathname === "/register")) {
-      return NextResponse.redirect(new URL("/", req.url));
-    }
-    return NextResponse.next();
-  }
+  if (isPublicAuthApi) return NextResponse.next();
+  // Do not redirect solely on the signed cookie: the account may have been disabled
+  // or its role changed in the database while this token was still unexpired.
+  if (isLoginPage) return NextResponse.next();
 
-  // Защищённые пути
-  if (!token) {
+  if (!isAuthenticated) {
     if (pathname.startsWith("/api/")) {
-      return NextResponse.json({ error: "Не авторизован" }, { status: 401 });
+      return NextResponse.json({ error: "Необходима активная учётная запись" }, { status: 401 });
     }
     return NextResponse.redirect(new URL("/login", req.url));
   }

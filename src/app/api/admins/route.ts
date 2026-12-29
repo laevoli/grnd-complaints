@@ -1,40 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { admins } from "@/db/schema";
-import { eq } from "drizzle-orm";
 import { getCsvFixture } from "@/lib/csv-fixture";
+import { OPERATOR_ROLES, requireRoles, requireUser } from "@/lib/api-auth";
+import { readJsonObject } from "@/lib/http-security";
+import { parseAdminFields } from "@/lib/admin-validation";
+
+function isUniqueViolation(error: unknown) {
+  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+}
 
 export async function GET() {
   try {
     const fixture = await getCsvFixture();
-    if (fixture) return NextResponse.json(fixture.admins);
+    if (fixture) return NextResponse.json(fixture.admins, { headers: { "Cache-Control": "no-store" } });
+
+    const auth = await requireUser();
+    if (!auth.ok) return auth.response;
 
     const all = await db.select().from(admins).orderBy(admins.level, admins.username);
-    return NextResponse.json(all);
-  } catch (e) {
-    return NextResponse.json({ error: String(e) }, { status: 500 });
+    return NextResponse.json(all, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ error: "Не удалось загрузить список администраторов" }, { status: 503 });
   }
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireRoles(OPERATOR_ROLES);
+  if (!auth.ok) return auth.response;
+
+  const parsed = await readJsonObject(req, 16 * 1024);
+  if (!parsed.ok) return parsed.response;
+  const fields = parseAdminFields(parsed.value);
+  if ("error" in fields) return NextResponse.json({ error: fields.error }, { status: 400 });
+
   try {
-    const body = await req.json();
-    const { username, level, photoUrl, discordTag, onVacation, vacationStart, vacationEnd, instructionPassed } = body;
-    if (!username || !level) {
-      return NextResponse.json({ error: "username and level are required" }, { status: 400 });
-    }
-    const inserted = await db.insert(admins).values({
-      username,
-      level: Number(level),
-      photoUrl: photoUrl || null,
-      discordTag: typeof discordTag === "string" ? discordTag.trim() || null : null,
-      onVacation: Boolean(onVacation),
-      vacationStart: vacationStart || null,
-      vacationEnd: vacationEnd || null,
-      instructionPassed: Boolean(instructionPassed),
-    }).returning();
-    return NextResponse.json(inserted[0]);
-  } catch (e) {
-    return NextResponse.json({ error: String(e) }, { status: 500 });
+    const [inserted] = await db.insert(admins).values(fields.value).returning();
+    return NextResponse.json(inserted, { status: 201 });
+  } catch (error) {
+    if (isUniqueViolation(error)) return NextResponse.json({ error: "Администратор с таким никнеймом уже существует" }, { status: 409 });
+    return NextResponse.json({ error: "Не удалось добавить администратора" }, { status: 503 });
   }
 }

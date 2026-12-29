@@ -118,10 +118,10 @@ export default function UsersPanel() {
   }
 
   async function resetPassword(user: UserItem) {
-    const newPassword = window.prompt(`Введите новый пароль для ${user.username} (минимум 6 символов):`);
+    const newPassword = window.prompt(`Введите новый пароль для ${user.username} (минимум 12 символов):`);
     if (newPassword === null) return;
-    if (newPassword.length < 6) {
-      setError("Новый пароль должен содержать не менее 6 символов.");
+    if (newPassword.length < 12) {
+      setError("Новый пароль должен содержать не менее 12 символов.");
       setSuccess("");
       return;
     }
@@ -176,7 +176,7 @@ export default function UsersPanel() {
           )}
         </SectionCard>
       )}
-      {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}><form onSubmit={createUser} className="glass-surface w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"><div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-violet-300">Доступ</p><h3 className="mt-1 text-xl font-bold text-white">Новый аккаунт</h3></div><button type="button" onClick={() => setModalOpen(false)} className="text-slate-500 hover:text-white"><X size={18} /></button></div><div className="space-y-4"><label className="block text-xs font-medium text-slate-400">Логин<input required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)} className={`${inputClassName} mt-1.5`} placeholder="Никнейм пользователя" /></label><label className="block text-xs font-medium text-slate-400">Пароль<input required minLength={6} type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClassName} mt-1.5`} placeholder="Минимум 6 символов" /></label><label className="block text-xs font-medium text-slate-400">Роль<select value={role} onChange={(e) => setRole(e.target.value)} className={`${inputClassName} mt-1.5`}><option value="viewer">Просмотр</option><option value="admin">Администратор</option></select></label></div><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setModalOpen(false)} className={buttonSecondaryClassName}>Отмена</button><button type="submit" disabled={saving} className={buttonPrimaryClassName}><LockKeyhole size={15} />{saving ? "Создаём…" : "Создать"}</button></div></form></div>}
+      {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setModalOpen(false); }}><form onSubmit={createUser} className="glass-surface w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"><div className="mb-5 flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-widest text-violet-300">Доступ</p><h3 className="mt-1 text-xl font-bold text-white">Новый аккаунт</h3></div><button type="button" onClick={() => setModalOpen(false)} className="text-slate-500 hover:text-white"><X size={18} /></button></div><div className="space-y-4"><label className="block text-xs font-medium text-slate-400">Логин<input required minLength={3} value={username} onChange={(e) => setUsername(e.target.value)} className={`${inputClassName} mt-1.5`} placeholder="Никнейм пользователя" /></label><label className="block text-xs font-medium text-slate-400">Пароль<input required minLength={12} maxLength={128} autoComplete="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={`${inputClassName} mt-1.5`} placeholder="Минимум 12 символов" /></label><label className="block text-xs font-medium text-slate-400">Роль<select value={role} onChange={(e) => setRole(e.target.value)} className={`${inputClassName} mt-1.5`}><option value="viewer">Просмотр</option><option value="admin">Администратор</option></select></label></div><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setModalOpen(false)} className={buttonSecondaryClassName}>Отмена</button><button type="submit" disabled={saving} className={buttonPrimaryClassName}><LockKeyhole size={15} />{saving ? "Создаём…" : "Создать"}</button></div></form></div>}
     </div>
   );
 }

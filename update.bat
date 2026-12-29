@@ -62,6 +62,7 @@ if exist "%PROJECT_DIR%\src\app\api\auth\register\page.tsx" (
 
 rem Check local-file collisions before backing up/restoring tracked files.
 set "MATCHING_UPDATER="
+set "MATCHING_UPDATER_CANDIDATE="
 for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only HEAD "origin/%ADMINTRACK_INSTALLER_BRANCH%" 2^>nul') do (
   set "RELATIVE_PATH=%%F"
   set "RELATIVE_PATH=!RELATIVE_PATH:/=\!"
@@ -69,8 +70,7 @@ for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only HEAD "origin/%
     git -C "%PROJECT_DIR%" ls-files --error-unmatch "%%F" >nul 2>&1
     if errorlevel 1 (
       if /i "%%F"=="update.bat" (
-        call :verify_matching_updater
-        if errorlevel 1 goto local_file_conflict
+        set "MATCHING_UPDATER_CANDIDATE=1"
       ) else (
         echo ERROR: A local file would be overwritten: %%F
         goto local_file_conflict
@@ -78,6 +78,10 @@ for /f "delims=" %%F in ('git -C "%PROJECT_DIR%" diff --name-only HEAD "origin/%
     )
   )
 )
+if not defined MATCHING_UPDATER_CANDIDATE goto updater_verification_done
+call :verify_matching_updater
+if errorlevel 1 goto local_file_conflict
+:updater_verification_done
 
 rem Detect dependency changes before switching branches, while HEAD is still the old version.
 set "DEPENDENCIES_CHANGED="
@@ -88,12 +92,12 @@ rem Back up tracked edits, then restore tracked paths so Git can switch safely.
 call :backup_and_restore_tracked_files
 if errorlevel 1 goto stop_error
 
-rem The downloaded updater must match the published copy before Git can track/switch it.
-if defined MATCHING_UPDATER (
-  git -C "%PROJECT_DIR%" add -- update.bat
-  if errorlevel 1 goto updater_stage_failed
-  set "UPDATER_STAGED=1"
-)
+rem Adopt the exact verified remote blob instead of staging the running batch file from disk.
+if not defined MATCHING_UPDATER goto updater_staging_done
+git -C "%PROJECT_DIR%" update-index --add --cacheinfo 100644 !REMOTE_UPDATER_HASH! update.bat
+if errorlevel 1 goto updater_stage_failed
+set "UPDATER_STAGED=1"
+:updater_staging_done
 
 rem If the user starts on main, switch this same folder to the update branch.
 rem Preserve the existing main branch; do not reset or force-move it.

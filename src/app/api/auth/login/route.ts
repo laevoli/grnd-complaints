@@ -8,6 +8,7 @@ import { isPasswordInputSafe } from "@/lib/password-policy";
 import { boundedText, readJsonObject } from "@/lib/http-security";
 import { clearRateLimit, clientIdentifier, consumeRateLimit } from "@/lib/rate-limit";
 import { isReadOnlyMode } from "@/lib/runtime-mode";
+import { logSecurityEvent } from "@/lib/security-events";
 
 const DUMMY_PASSWORD_HASH = "$2b$12$rxIvGS1YM8CqH9lRS1.opeQ1mU7Fjrt5Xo0C/sBSZ3tq/DPmW5bKe";
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -23,6 +24,7 @@ function rateLimitResponse(req: Request, username: string) {
   const blocked = checks.filter((check) => !check.allowed);
   if (blocked.length === 0) return null;
   const retryAfter = Math.max(...blocked.map((check) => check.retryAfterSeconds));
+  logSecurityEvent("auth.login.rate_limited", { clientIp: client, retryAfterSeconds: retryAfter });
   return NextResponse.json(
     { error: "Слишком много попыток входа. Подождите и попробуйте снова." },
     { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } },
@@ -54,6 +56,7 @@ export async function POST(req: NextRequest) {
     const [user] = await db.select().from(users).where(eq(users.username, username)).limit(1);
     const passwordMatches = await verifyPassword(password, user?.password ?? DUMMY_PASSWORD_HASH);
     if (!user || !user.isActive || !passwordMatches) {
+      logSecurityEvent("auth.login.failed", { clientIp: clientIdentifier(req.headers) });
       return NextResponse.json({ error: "Неверный логин или пароль" }, { status: 401 });
     }
 
@@ -65,6 +68,7 @@ export async function POST(req: NextRequest) {
     }
 
     const token = createToken({ id: user.id, username: user.username, role: user.role });
+    logSecurityEvent("auth.login.succeeded", { clientIp: clientIdentifier(req.headers), userId: user.id });
     const res = NextResponse.json({
       user: { id: user.id, username: user.username, role: user.role },
     });

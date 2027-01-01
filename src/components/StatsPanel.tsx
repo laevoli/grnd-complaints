@@ -291,7 +291,32 @@ export default function StatsPanel() {
           </div>
 
           <SectionCard title="Полный рейтинг" description={`Жалобы по ${admins.length} карточкам администраторов`}>
-            <div className="overflow-x-auto">
+            <div className="space-y-2 md:hidden">
+              {ranked.map((admin, index) => (
+                <article key={admin.id} className="rounded-xl border border-slate-800/70 bg-slate-950/20 px-3 py-3">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span className="w-7 shrink-0 pt-0.5 text-xs text-slate-500">{index < 3 ? ["🥇", "🥈", "🥉"][index] : `#${index + 1}`}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-white">{admin.username}</p>
+                          <p className="mt-0.5 truncate text-[10px] text-slate-500">{admin.instructionPassed ? "Инструктаж пройден" : "Инструктаж не отмечен"}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-sm font-bold text-white">{getCount(admin, period)}</p>
+                          <p className="text-[10px] text-slate-500">жалоб</p>
+                        </div>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className={`level-pill border px-2 py-1 text-[10px] font-semibold ${getAdminLevelPalette(admin.level).badge}`}><Star size={11} fill="currentColor" aria-hidden="true" />Уровень {admin.level}</span>
+                        <Badge className="whitespace-nowrap" tone={admin.onVacation ? "amber" : "green"}>{admin.onVacation ? "В отпуске" : "На смене"}</Badge>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[680px]">
                 <thead><tr className="border-b border-slate-800 text-left text-[11px] uppercase tracking-wider text-slate-500"><th className="px-3 py-3">Место</th><th className="px-3 py-3">Администратор</th><th className="px-3 py-3">Уровень</th><th className="px-3 py-3">Статус</th><th className="px-3 py-3 text-right">Жалобы</th></tr></thead>
                 <tbody>

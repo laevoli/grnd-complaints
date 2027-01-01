@@ -702,7 +702,16 @@ body {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-.level-pill { border-radius: 0.42rem !important; }
+.level-pill {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+  vertical-align: middle;
+  line-height: 1.2;
+  border-radius: 0.42rem !important;
+}
 
 .ui-sound-toggle {
   border-radius: 0.58rem !important;

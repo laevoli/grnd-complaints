@@ -6,6 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { readJsonObject, boundedText } from "@/lib/http-security";
 import { isPasswordValid, passwordError } from "@/lib/password-policy";
 import { clientIdentifier, consumeRateLimit } from "@/lib/rate-limit";
+import { logSecurityEvent } from "@/lib/security-events";
 
 const VALID_REQUESTED_ROLES = ["viewer", "admin"] as const;
 const REGISTRATION_WINDOW_MS = 60 * 60 * 1000;
@@ -40,6 +41,7 @@ export async function POST(req: Request) {
       ipLimit.allowed ? 0 : ipLimit.retryAfterSeconds,
       accountLimit.allowed ? 0 : accountLimit.retryAfterSeconds,
     );
+    logSecurityEvent("auth.registration.rate_limited", { clientIp: client, retryAfterSeconds: retryAfter });
     return NextResponse.json(
       { error: "Слишком много заявок на регистрацию. Попробуйте позже." },
       { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } },

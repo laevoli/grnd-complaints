@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from "next/server";
 import { isReadOnlyMode } from "@/lib/runtime-mode";
 import { verifySessionToken } from "@/lib/jwt-session";
+import { shouldRedirectToHttps } from "@/lib/secure-transport";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -20,6 +21,18 @@ function isSameOriginMutation(req: NextRequest) {
 }
 
 export async function middleware(req: NextRequest) {
+  if (shouldRedirectToHttps({
+    production: process.env.NODE_ENV === "production",
+    hostname: req.nextUrl.hostname,
+    protocol: req.nextUrl.protocol,
+    forwardedProto: req.headers.get("x-forwarded-proto"),
+  })) {
+    const httpsUrl = req.nextUrl.clone();
+    httpsUrl.protocol = "https:";
+    httpsUrl.port = "";
+    return NextResponse.redirect(httpsUrl, 308);
+  }
+
   const token = req.cookies.get("auth_token")?.value;
   const session = token ? await verifySessionToken(token) : null;
   const isAuthenticated = session !== null;

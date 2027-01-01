@@ -22,6 +22,10 @@ Use these commands in the Worker build settings:
 
 The repository includes `wrangler.jsonc` and the OpenNext settings. Workers Builds reads the Wrangler file from the repository for the Worker runtime configuration. `.nvmrc` pins the build to Node 22.22.3.
 
+## HTTPS and security headers
+
+Production requests that arrive over HTTP are redirected to HTTPS. Responses also send a one-year HSTS policy (without `includeSubDomains`). When running behind a reverse proxy, expose only the proxy and make sure it overwrites `X-Forwarded-Proto` with the real client-facing scheme; do not let browsers connect directly to an untrusted origin. For a Cloudflare custom domain, enable the zone's **Always Use HTTPS** setting as an edge-level backup.
+
 ## Database and secrets
 
 Cloudflare cannot reach a PostgreSQL server that is available only on the Windows PC (for example, `localhost`). The cloud Worker needs a separate PostgreSQL endpoint reachable from Cloudflare. Do not expose the Windows database directly to the public internet.

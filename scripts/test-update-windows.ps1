@@ -206,7 +206,9 @@ try {
     throw "The in-place update failed with exit code $($firstUpdate.ExitCode):`n$($firstUpdate.Output)"
   }
   $activeBranch = (Invoke-Git $project @("branch", "--show-current") | Select-Object -Last 1).ToString().Trim()
-  if ($activeBranch -ne $updateBranch) { throw "Expected branch $updateBranch after the in-place update, found $activeBranch." }
+  if ($activeBranch -ne $updateBranch) {
+    throw "Expected branch $updateBranch after the in-place update, found $activeBranch. Updater output: $($firstUpdate.Output)"
+  }
   $updatedVersion = (Get-Content -LiteralPath (Join-Path $project "app-version.txt") -Raw).Trim()
   if ($updatedVersion -ne "v2") {
     $actualHead = (Invoke-Git $project @("rev-parse", "HEAD") | Select-Object -Last 1).ToString().Trim()

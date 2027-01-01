@@ -10,7 +10,9 @@ if errorlevel 1 (
   exit /b 1
 )
 echo Starting the updater from a temporary copy so Git can safely update this file.
-call "%SAFE_UPDATER%" __ADMINTRACK_SAFE_COPY__ & exit /b
+call "%SAFE_UPDATER%" __ADMINTRACK_SAFE_COPY__
+set "SAFE_EXIT_CODE=%ERRORLEVEL%"
+exit /b %SAFE_EXIT_CODE%
 
 :safe_copy_entry
 setlocal EnableExtensions EnableDelayedExpansion

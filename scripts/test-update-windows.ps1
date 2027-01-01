@@ -284,7 +284,9 @@ try {
   Set-Content -LiteralPath (Join-Path $dirtyProject "app-version.txt") -Value "local-edit" -NoNewline
   $env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP = "0"
   $dirty = Invoke-Updater $dirtyProject
-  if ($dirty.ExitCode -ne 1) { throw "The updater did not stop after backup was declined (exit $($dirty.ExitCode))." }
+  if ($dirty.ExitCode -ne 1) {
+    throw "The updater did not stop after backup was declined (exit $($dirty.ExitCode)). Output: $($dirty.Output)"
+  }
   Assert-Contains $dirty.Output "Update cancelled. No tracked files were changed and no backup was created." "Backup-decline guard"
   if ((Get-Content -LiteralPath (Join-Path $dirtyProject "app-version.txt") -Raw).Trim() -ne "local-edit") {
     throw "Declining the backup changed the local file."

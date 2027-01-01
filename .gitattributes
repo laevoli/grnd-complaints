@@ -1,0 +1,2 @@
+# Windows command scripts must use CRLF so cmd.exe parses nested blocks reliably.
+update.bat text eol=crlf

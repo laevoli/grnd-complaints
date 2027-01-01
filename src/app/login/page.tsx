@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Lock, User, LogIn, AlertCircle } from "lucide-react";
 
@@ -33,15 +34,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-950 via-purple-950/20 to-gray-950 p-4">
+    <div className="site-shell min-h-screen flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         {/* Логотип */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-600 to-violet-800 shadow-2xl shadow-purple-900/50 mb-4 glow-pulse">
-            <Lock size={28} className="text-white" />
+          <div className="brand-tile inline-flex items-center justify-center w-16 h-16 rounded-2xl shadow-2xl mb-4 glow-pulse">
+            <Image src="/grnd-mark.png" alt="" width={64} height={64} priority unoptimized className="brand-mark-image" />
           </div>
           <h1 className="text-3xl font-bold text-white mb-1">
-            Admin<span className="text-purple-400">Track</span>
+            Admin<span className="text-cyan-300">Track</span>
           </h1>
           <p className="text-sm text-gray-400">Вход в панель администратора</p>
         </div>
@@ -49,19 +50,23 @@ export default function LoginPage() {
         {/* Форма */}
         <form
           onSubmit={handleSubmit}
-          className="bg-gray-900/80 backdrop-blur border border-gray-800 rounded-2xl p-8 shadow-2xl space-y-5"
+          className="glass-surface bg-gray-900/80 backdrop-blur border border-gray-800 rounded-2xl p-8 shadow-2xl space-y-5"
         >
           <div>
-            <label className="text-xs text-gray-400 mb-2 block uppercase tracking-wide font-semibold">
+            <label htmlFor="login-username" className="text-xs text-gray-400 mb-2 block uppercase tracking-wide font-semibold">
               Логин
             </label>
             <div className="relative">
               <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
               <input
+                id="login-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Maxim_Bulkin"
+                placeholder="Ваш логин"
+                autoComplete="username"
+                maxLength={64}
+                required
                 autoFocus
                 className="w-full bg-gray-800/80 border border-gray-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
               />
@@ -69,16 +74,20 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="text-xs text-gray-400 mb-2 block uppercase tracking-wide font-semibold">
+            <label htmlFor="login-password" className="text-xs text-gray-400 mb-2 block uppercase tracking-wide font-semibold">
               Пароль
             </label>
             <div className="relative">
               <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Пароль"
+                autoComplete="current-password"
+                maxLength={128}
+                required
                 className="w-full bg-gray-800/80 border border-gray-700 rounded-lg pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
               />
             </div>
@@ -94,7 +103,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading || !username || !password}
-            className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-violet-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg shadow-lg shadow-purple-900/40 transition-all"
+            className="site-button site-button--primary w-full flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-violet-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2.5 rounded-lg shadow-lg shadow-purple-900/40 transition-all"
           >
             {loading ? (
               <>Входим...</>

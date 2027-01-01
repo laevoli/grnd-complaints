@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { UserPlus, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 export default function RegisterPage() {
   const [username, setUsername] = useState("");
@@ -49,12 +50,12 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+    <div className="site-shell min-h-screen flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="bg-gray-900 rounded-2xl border border-purple-900/40 shadow-2xl p-8">
+        <div className="glass-surface bg-gray-900 rounded-2xl border border-purple-900/40 shadow-2xl p-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-violet-800 flex items-center justify-center">
-              <UserPlus size={22} className="text-white" />
+            <div className="brand-tile w-10 h-10 rounded-xl flex items-center justify-center">
+              <Image src="/grnd-mark.png" alt="" width={40} height={40} unoptimized className="brand-mark-image" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-white">Регистрация</h1>
@@ -83,6 +84,9 @@ export default function RegisterPage() {
                 onChange={(e) => setUsername(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
                 placeholder="Ваш логин"
+                minLength={3}
+                maxLength={64}
+                autoComplete="username"
                 required
               />
             </div>
@@ -91,10 +95,13 @@ export default function RegisterPage() {
               <label className="block text-sm font-medium text-gray-300 mb-1">Пароль</label>
               <input
                 type="password"
+                minLength={12}
+                maxLength={128}
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
-                placeholder="Минимум 6 символов"
+                placeholder="Минимум 12 символов"
                 required
               />
             </div>
@@ -105,6 +112,8 @@ export default function RegisterPage() {
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
+                maxLength={128}
+                autoComplete="new-password"
                 className="w-full px-4 py-2.5 rounded-lg bg-gray-800 border border-gray-700 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition"
                 placeholder="Повторите пароль"
                 required
@@ -126,7 +135,7 @@ export default function RegisterPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-violet-700 text-white font-semibold hover:from-purple-500 hover:to-violet-600 transition-all disabled:opacity-50"
+              className="site-button site-button--primary w-full py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-violet-700 text-white font-semibold transition-all disabled:opacity-50"
             >
               {loading ? "Отправка..." : "Отправить заявку"}
             </button>

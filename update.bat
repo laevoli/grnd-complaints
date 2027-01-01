@@ -257,7 +257,13 @@ set "REMOTE_UPDATER_HASH="
 for /f "delims=" %%H in ('git -c core.autocrlf=true -C "%PROJECT_DIR%" hash-object --path=update.bat -- update.bat 2^>nul') do set "LOCAL_UPDATER_HASH=%%H"
 for /f "delims=" %%H in ('git -C "%PROJECT_DIR%" rev-parse "origin/%ADMINTRACK_INSTALLER_BRANCH%:update.bat" 2^>nul') do set "REMOTE_UPDATER_HASH=%%H"
 if not defined LOCAL_UPDATER_HASH exit /b 1
-if /i not "!LOCAL_UPDATER_HASH!"=="!REMOTE_UPDATER_HASH!" exit /b 1
+if not defined REMOTE_UPDATER_HASH exit /b 1
+if /i not "!LOCAL_UPDATER_HASH!"=="!REMOTE_UPDATER_HASH!" (
+  echo Downloaded update.bat does not match the published update-branch file.
+  echo Local normalized hash: !LOCAL_UPDATER_HASH!
+  echo Published file hash: !REMOTE_UPDATER_HASH!
+  exit /b 1
+)
 set "MATCHING_UPDATER=1"
 exit /b 0
 

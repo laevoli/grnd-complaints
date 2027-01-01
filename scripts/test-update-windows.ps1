@@ -143,15 +143,21 @@ Write-Utf8Lf (Join-Path $seed "package.json") $initialPackage
 Write-Utf8Lf (Join-Path $seed "smoke.js") @'
 const check = process.argv[2] || "command";
 require("updater-test-dep");
-if (check === "dev" && process.env.ADMINTRACK_READ_ONLY !== "true") {
-  console.error("Installer did not enable read-only mode for the local preview.");
+if (check === "dev" && process.env.ADMINTRACK_READ_ONLY !== "false") {
+  console.error("Updater did not preserve normal write mode for the local app.");
   process.exit(1);
 }
 console.log(`${check} passed`);
 '@
+$fixtureScripts = Join-Path $seed "scripts"
+New-Item -ItemType Directory -Path $fixtureScripts -Force | Out-Null
+Write-Utf8Lf (Join-Path $fixtureScripts "rename-local-owner.mjs") @'
+import { writeFileSync } from "node:fs";
+writeFileSync("owner-rename-ran.marker", "ran");
+'@
 Write-Utf8Lf (Join-Path $seed "app-version.txt") "v1`n"
 Refresh-Lockfile $seed
-Invoke-Git $seed @("add", ".gitignore", "package.json", "package-lock.json", "app-version.txt", "smoke.js", "fixtures") | Out-Null
+Invoke-Git $seed @("add", ".gitignore", "package.json", "package-lock.json", "app-version.txt", "smoke.js", "scripts", "fixtures") | Out-Null
 Invoke-Git $seed @("commit", "-m", "Create updater smoke-test base") | Out-Null
 $baseCommit = (Invoke-Git $seed @("rev-parse", "HEAD") | Select-Object -Last 1).ToString().Trim()
 Invoke-Git $seed @("push", "-u", "origin", "main") | Out-Null
@@ -171,9 +177,11 @@ $previousPauseSetting = $env:ADMINTRACK_UPDATER_NO_PAUSE
 $previousInstallerBranch = $env:ADMINTRACK_INSTALLER_BRANCH
 $previousBackupSetting = $env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP
 $previousUpdaterStagedSetting = $env:UPDATER_STAGED
+$previousReadOnlySetting = $env:ADMINTRACK_READ_ONLY
 $env:ADMINTRACK_UPDATER_NO_PAUSE = "1"
 $env:ADMINTRACK_INSTALLER_BRANCH = $updateBranch
 $env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP = "1"
+$env:ADMINTRACK_READ_ONLY = "false"
 try {
   # Starting on main: tracked edits are backed up, CRLF-only noise is preserved,
   # and the downloaded untracked updater is matched/staged before in-place branch switch.
@@ -239,6 +247,9 @@ try {
   Assert-Contains $firstUpdate.Output "lint passed" "In-place update"
   Assert-Contains $firstUpdate.Output "test passed" "In-place update"
   Assert-Contains $firstUpdate.Output "dev passed" "In-place update"
+  if (Test-Path (Join-Path $project "owner-rename-ran.marker")) {
+    throw "The updater ran the owner-login rename helper."
+  }
   if (Test-Path (Join-Path $testRoot "grnd-complaints-latest")) {
     throw "The updater created a separate grnd-complaints-latest folder."
   }
@@ -340,8 +351,9 @@ finally {
   if ($null -eq $previousInstallerBranch) { Remove-Item Env:ADMINTRACK_INSTALLER_BRANCH -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_INSTALLER_BRANCH = $previousInstallerBranch }
   if ($null -eq $previousBackupSetting) { Remove-Item Env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_UPDATER_CONFIRM_TRACKED_BACKUP = $previousBackupSetting }
   if ($null -eq $previousUpdaterStagedSetting) { Remove-Item Env:UPDATER_STAGED -ErrorAction SilentlyContinue } else { $env:UPDATER_STAGED = $previousUpdaterStagedSetting }
+  if ($null -eq $previousReadOnlySetting) { Remove-Item Env:ADMINTRACK_READ_ONLY -ErrorAction SilentlyContinue } else { $env:ADMINTRACK_READ_ONLY = $previousReadOnlySetting }
 }
 
-Write-Host "All Windows in-place updater smoke tests passed. No real project, environment file, CSV, or PostgreSQL was used."
+Write-Host "All Windows in-place updater smoke tests passed. No owner rename or read-only override occurred. No real project, environment file, CSV, or PostgreSQL was used."
 # Expected guard failures launch cmd.exe with exit code 1; clear it so CI succeeds.
 $global:LASTEXITCODE = 0

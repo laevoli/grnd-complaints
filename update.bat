@@ -254,7 +254,7 @@ exit /b 1
 :verify_matching_updater
 set "LOCAL_UPDATER_HASH="
 set "REMOTE_UPDATER_HASH="
-for /f "delims=" %%H in ('git -c core.autocrlf=true -C "%PROJECT_DIR%" hash-object --path=update.bat -- update.bat') do set "LOCAL_UPDATER_HASH=%%H"
+for /f "delims=" %%H in ('git -C "%PROJECT_DIR%" -c "core.autocrlf=true" hash-object --path=update.bat -- update.bat') do set "LOCAL_UPDATER_HASH=%%H"
 for /f "delims=" %%H in ('git -C "%PROJECT_DIR%" rev-parse "origin/%ADMINTRACK_INSTALLER_BRANCH%:update.bat"') do set "REMOTE_UPDATER_HASH=%%H"
 if not defined LOCAL_UPDATER_HASH (
   echo Could not calculate the local updater hash.

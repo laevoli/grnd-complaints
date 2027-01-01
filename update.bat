@@ -12,6 +12,7 @@ if errorlevel 1 (
 echo Starting the updater from a temporary copy so Git can safely update this file.
 call "%SAFE_UPDATER%" __ADMINTRACK_SAFE_COPY__
 set "SAFE_EXIT_CODE=%ERRORLEVEL%"
+del /q "%SAFE_UPDATER%" >nul 2>&1
 exit /b %SAFE_EXIT_CODE%
 
 :safe_copy_entry
@@ -181,7 +182,6 @@ echo Press Ctrl+C to stop it.
 call npm run dev
 set "EXIT_CODE=!ERRORLEVEL!"
 popd
-del /q "%~f0" >nul 2>&1
 exit /b !EXIT_CODE!
 
 :backup_and_restore_tracked_files
@@ -341,5 +341,4 @@ echo.
 echo Updater stopped safely. It ran no database migration or CSV import.
 popd
 if /i not "%ADMINTRACK_UPDATER_NO_PAUSE%"=="1" pause
-del /q "%~f0" >nul 2>&1
 exit /b 1

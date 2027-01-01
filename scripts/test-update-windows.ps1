@@ -205,11 +205,13 @@ try {
   if ($firstUpdate.ExitCode -ne 0) {
     throw "The in-place update failed with exit code $($firstUpdate.ExitCode):`n$($firstUpdate.Output)"
   }
-  if ((Get-Content -LiteralPath (Join-Path $project "app-version.txt") -Raw).Trim() -ne "v2") {
-    throw "The updater did not apply the update in the original project folder."
-  }
   $activeBranch = (Invoke-Git $project @("branch", "--show-current") | Select-Object -Last 1).ToString().Trim()
   if ($activeBranch -ne $updateBranch) { throw "Expected branch $updateBranch after the in-place update, found $activeBranch." }
+  $updatedVersion = (Get-Content -LiteralPath (Join-Path $project "app-version.txt") -Raw).Trim()
+  if ($updatedVersion -ne "v2") {
+    $actualHead = (Invoke-Git $project @("rev-parse", "HEAD") | Select-Object -Last 1).ToString().Trim()
+    throw "The updater did not apply the update in the original project folder: branch=$activeBranch, HEAD=$actualHead, app-version=$updatedVersion. Output: $($firstUpdate.Output)"
+  }
   if ((Get-Content -LiteralPath (Join-Path $project "local-data.csv") -Raw).Trim() -ne "keep-this") {
     throw "The updater changed non-conflicting local data."
   }
